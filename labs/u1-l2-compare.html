@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مقارنة الأعداد الصحيحة وترتيبها</title>
+<link rel="stylesheet" href="../assets/lab.css">
+</head>
+<body>
+<script src="../assets/lab.js"></script>
+<script>
+const { N, S, E, ar, fmt, el, anim, snd } = LAB;
+const H = 250, LY = 168, M = 36;
+let svg, W, X, R, tapFn = null, mode = 'int';
+const PL = [
+  { n: 'هيفاء', v: 4, c: '#ec4899' }, { n: 'إيمان', v: -5, c: '#8b5cf6' }, { n: 'رزان', v: 0, c: '#0ea5e9' },
+  { n: 'سماح', v: 6, c: '#f59e0b' }, { n: 'بيان', v: -3, c: '#10b981' }, { n: 'هناء', v: -7, c: '#ef4444' }
+];
+let placed = {};
+
+function base(title) {
+  return `<defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f2937"/></marker>
+   <marker id="ag" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#16a34a"/></marker></defs>
+   <rect width="${W}" height="${H}" rx="18" fill="#f8fafc"/>
+   <text x="${W / 2}" y="30" text-anchor="middle" font-size="20" font-weight="800" fill="#0f766e">${title}</text>
+   <line x1="${M - 24}" x2="${W - M + 24}" y1="${LY}" y2="${LY}" stroke="#1f2937" stroke-width="4" marker-start="url(#ar)" marker-end="url(#ar)"/>
+   <text x="${M + 40}" y="${H - 12}" text-anchor="middle" font-size="15" fill="#7c3aed">⬅ أصغر</text>
+   <text x="${W - M - 40}" y="${H - 12}" text-anchor="middle" font-size="15" fill="#ea580c">أكبر ➡</text>`;
+}
+function drawInt(title = '🎯 لوحة نتائج مسابقة التصويب') {
+  mode = 'int'; R = innerWidth < 600 ? 7 : 8; const U = 46; W = 2 * M + 2 * R * U; X = n => M + (n + R) * U;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  let s = base(title);
+  for (let n = -R; n <= R; n++) s += `<line x1="${X(n)}" x2="${X(n)}" y1="${LY - 11}" y2="${LY + 11}" stroke="#1f2937" stroke-width="${n ? 3 : 5}"/>
+    <text x="${X(n)}" y="${LY + 42}" text-anchor="middle" font-size="25" font-weight="800" class="ltr" fill="${n > 0 ? '#ea580c' : n < 0 ? '#7c3aed' : '#111'}">${fmt(n)}</text>`;
+  s += `<g id="hl"></g><g id="av"></g><g id="mk"></g>`;
+  for (let n = -R; n <= R; n++) s += `<rect class="hit" data-n="${n}" x="${X(n) - U / 2}" y="40" width="${U}" height="${H - 40}" fill="transparent"/>`;
+  svg.innerHTML = s;
+  svg.querySelectorAll('.hit').forEach(r => r.addEventListener('click', () => { if (!LAB.busy && tapFn) tapFn(+r.dataset.n); }));
+  drawAvatars();
+}
+function drawScale(min, max, step, title) {
+  mode = 'scale'; W = innerWidth < 600 ? 700 : 900; X = v => M + 10 + (v - min) / (max - min) * (W - 2 * M - 20);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  let s = base(title);
+  for (let v = min; v <= max; v += step) s += `<line x1="${X(v)}" x2="${X(v)}" y1="${LY - 10}" y2="${LY + 10}" stroke="#1f2937" stroke-width="${v ? 2.5 : 5}"/>
+    <text x="${X(v)}" y="${LY + 38}" text-anchor="middle" font-size="19" font-weight="700" class="ltr" fill="${v > 0 ? '#ea580c' : v < 0 ? '#7c3aed' : '#111'}">${fmt(v)}</text>`;
+  s += `<g id="hl"></g><g id="av"></g><g id="mk"></g>`;
+  svg.innerHTML = s;
+}
+function drawAvatars() {
+  const g = svg.querySelector('#av'); if (!g) return; g.innerHTML = '';
+  PL.forEach(p => {
+    if (!placed[p.n] || Math.abs(p.v) > R) return;
+    el('g', { class: 'pop' }, g, `<circle cx="${X(p.v)}" cy="${LY - 36}" r="18" fill="${p.c}" stroke="#fff" stroke-width="3"/>
+      <text x="${X(p.v)}" y="${LY - 29}" text-anchor="middle" font-size="19" font-weight="800" fill="#fff">${p.n[0]}</text>
+      <text x="${X(p.v)}" y="${LY - 64}" text-anchor="middle" font-size="15" font-weight="800" fill="${p.c}">${p.n}</text>`);
+  });
+}
+function hl(a, b) {
+  const g = svg.querySelector('#hl'); g.innerHTML = '';
+  const big = Math.max(a, b), sm = Math.min(a, b);
+  [a, b].forEach(v => el('circle', { cx: X(v), cy: LY, r: 15, fill: 'none', stroke: v === big ? '#16a34a' : '#94a3b8', 'stroke-width': 5 }, g));
+  el('path', { d: `M${X(sm)} ${LY - 92} Q${(X(sm) + X(big)) / 2} ${LY - 118} ${X(big) - 6} ${LY - 92}`, fill: 'none', stroke: '#16a34a', 'stroke-width': 4, 'marker-end': 'url(#ag)' }, g);
+  el('text', { x: (X(sm) + X(big)) / 2, y: LY - 120, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 800, fill: '#15803d' }, g, 'كلما اتجهنا يميناً يكبر العدد');
+}
+function marker(v, label, color = '#0f766e') {
+  el('g', { class: 'pop' }, svg.querySelector('#mk'), `<circle cx="${X(v)}" cy="${LY}" r="12" fill="${color}" stroke="#fff" stroke-width="3"/>
+    <rect x="${X(v) - 20}" y="${LY - 58}" width="40" height="28" rx="8" fill="${color}"/><text x="${X(v)}" y="${LY - 37}" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">${label}</text>`);
+}
+
+/* الخطوة ١: تمثيل النتائج */
+function stepPlace() {
+  drawInt(); let sel = null;
+  LAB.panel(`<h2>🎯 التجربة ١: مثّل نتائج المسابقة</h2>
+    <p>في مسابقة التصويب نحو الهدف حصلت الطالبات على النقاط الآتية (الإصابة الخاطئة تُنقص النقاط، فقد تكون النتيجة سالبة).</p>
+    <p class="muted">👆 اختر طالبة، ثم اضغط على نقاطها في خط الأعداد.</p>
+    <div class="chips" id="pls">${PL.map(p => `<button class="chip" data-n="${p.n}" style="border-color:${p.c}">${p.n}: ${S(p.v)}</button>`).join('')}</div>
+    <div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn()}</div>`);
+  const refresh = () => document.querySelectorAll('#pls .chip').forEach(b => { if (placed[b.dataset.n]) { b.disabled = true; b.classList.add('right'); } });
+  refresh();
+  if (PL.every(p => placed[p.n])) LAB.enableNext();
+  LAB.bindChips('#pls .chip', b => { if (b.disabled) return; document.querySelectorAll('#pls .chip').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = PL.find(p => p.n === b.dataset.n); snd.pop(); LAB.fb(`اضغط الآن على العدد ${S(sel.v)} في خط الأعداد لتضع <b>${sel.n}</b> عليه.`, 'info'); });
+  tapFn = n => {
+    if (!sel) { LAB.toast('اختر طالبة أولاً من القائمة 👆'); return; }
+    if (n !== sel.v) { snd.bad(); LAB.fb(`هذا العدد ${S(n)}. نقاط ${sel.n} هي ${S(sel.v)}: ${sel.v < 0 ? 'ابحث على يسار الصفر.' : sel.v > 0 ? 'ابحث على يمين الصفر.' : 'إنها عند الصفر نفسه.'}`, 'warn'); return; }
+    placed[sel.n] = true; snd.ok(); drawAvatars(); LAB.row([sel.n, S(sel.v)], 'p' + sel.n);
+    LAB.fb(`✅ وُضعت ${sel.n} عند ${S(sel.v)}.`, 'ok'); sel = null; refresh();
+    if (PL.every(p => placed[p.n])) { LAB.fb('🎉 مثّلت نتائج كل الطالبات على خط الأعداد! لاحظ أين تقع صاحبة النقاط الأعلى وصاحبة النقاط الأقل.', 'ok'); LAB.enableNext(); }
+  };
+}
+
+/* الخطوة ٢: من الأكبر؟ */
+const CMP = [
+  { q: 'أيّ الطالبات حصلت على <b>أعلى</b> النقاط؟', opts: PL.map(p => p.n), ans: 'سماح', pair: [6, 4] },
+  { q: 'أيّهما نتيجتها أفضل: <b>بيان</b> أم <b>هيفاء</b>؟', opts: ['بيان', 'هيفاء'], ans: 'هيفاء', pair: [-3, 4] },
+  { q: 'أيّهما نتيجتها أفضل: <b>إيمان</b> أم <b>هناء</b>؟', opts: ['إيمان', 'هناء'], ans: 'إيمان', pair: [-5, -7] },
+  { q: 'أيّهما نتيجتها أفضل: <b>رزان</b> أم <b>بيان</b>؟', opts: ['رزان', 'بيان'], ans: 'رزان', pair: [0, -3] },
+  { q: 'أيّ الطالبات حصلت على <b>أقل</b> النقاط؟', opts: PL.map(p => p.n), ans: 'هناء', pair: [-7, -5] }
+];
+function stepCompare() {
+  PL.forEach(p => placed[p.n] = true); drawInt(); tapFn = null; let k = 0;
+  LAB.panel(`<h2>🏅 التجربة ٢: من الفائزة؟</h2><p>انظر إلى مواقع الطالبات على خط الأعداد، وأجب. بعد كل إجابة سنرسم سهماً من النتيجة الأقل إلى الأعلى.</p>
+    <div id="cmp"></div><div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn()}</div>`);
+  const show = () => {
+    const c = CMP[k];
+    LAB.$('cmp').innerHTML = `<div class="q">${c.q}</div><div class="chips">${c.opts.map(o => `<button class="chip" data-o="${o}">${o}</button>`).join('')}</div>`;
+    LAB.bindChips('#cmp .chip', b => {
+      if (b.dataset.o === c.ans) {
+        b.classList.add('right'); snd.ok(); document.querySelectorAll('#cmp .chip').forEach(x => x.disabled = true);
+        const w = PL.find(p => p.n === c.ans);
+        hl(c.pair[0], c.pair[1]);
+        LAB.row([`${c.q.replace(/<[^>]+>/g, '').replace('؟', '')}`, `${w.n} (${S(w.v)})`], 'c' + k);
+        LAB.fb(`✅ ${w.n} نقاطها ${S(w.v)}، وتقع <b>على يمين</b> ${S(c.pair[1])} في خط الأعداد.`, 'ok');
+        k++;
+        setTimeout(() => { if (k < CMP.length) show(); else { LAB.$('cmp').innerHTML = '<div class="q">🎉 أحسنت! لاحظ دائماً: صاحبة النقاط الأكبر تقع على اليمين.</div>'; LAB.enableNext(); } }, 1700);
+      } else { b.classList.add('wrong'); snd.bad(); LAB.fb('🤔 انظر إلى خط الأعداد: النتيجة الأكبر تقع على اليمين أكثر.', 'warn'); }
+    });
+  };
+  show();
+}
+
+/* الخطوة ٣: الترتيب */
+const ROUNDS = [
+  { nums: [-2, -3, 0, 3, 1, -5], txt: 'رتّب الأعداد <b>تصاعدياً</b> (من الأصغر إلى الأكبر)', setup: () => drawInt('🔢 رتّب من الأصغر إلى الأكبر') },
+  { nums: [-19, 36, 42, 12, 4, -62], txt: 'سُجّلت درجات الحرارة الصغرى في مناطق من العالم (كندا، ألاسكا، الخليج) في يوم من أيام كانون الأول. رتّبها <b>تصاعدياً</b>', setup: () => drawScale(-70, 50, 10, '🌡️ درجات الحرارة الصغرى') }
+];
+function stepOrder() {
+  tapFn = null; let r = 0;
+  LAB.panel(`<h2>📶 التجربة ٣: سباق الترتيب</h2><p>اضغط على الأعداد بالترتيب: <b>الأصغر أولاً</b>. كل عدد تختاره سيظهر على خط الأعداد.</p>
+    <div id="ord"></div><div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn()}</div>`);
+  const run = () => {
+    const R0 = ROUNDS[r], sorted = R0.nums.slice().sort((a, b) => a - b); let i = 0;
+    R0.setup();
+    LAB.$('ord').innerHTML = `<div class="q">${R0.txt}</div><div class="chips" id="pool">${LAB.shuffle(R0.nums).map(v => `<button class="chip big" data-v="${v}">${S(v)}</button>`).join('')}</div>
+      <div class="muted">الترتيب: <span id="seq"></span></div>`;
+    LAB.bindChips('#pool .chip', b => {
+      const v = +b.dataset.v;
+      if (v === sorted[i]) {
+        b.disabled = true; b.classList.add('right'); snd.tick(); marker(v, ar(i + 1));
+        LAB.$('seq').innerHTML += (i ? ' ، ' : '') + S(v); i++;
+        if (i === sorted.length) {
+          snd.ok(); LAB.row([r ? 'درجات الحرارة' : 'أعداد المثال', LAB.E(...sorted.flatMap((x, j) => j ? ['،', x] : [x]))], 'o' + r);
+          LAB.fb('✅ ممتاز! لاحظ أن الترتيب التصاعدي هو نفسه ترتيب الأعداد على خط الأعداد <b>من اليسار إلى اليمين</b>.', 'ok');
+          r++;
+          setTimeout(() => { if (r < ROUNDS.length) run(); else LAB.enableNext(); }, 1800);
+        }
+      } else { b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 600); snd.bad(); LAB.fb(`🤔 ليس ${S(v)}. ابحث عن العدد الذي يقع <b>أبعد إلى اليسار</b> من بين الأعداد الباقية.`, 'warn'); }
+    });
+  };
+  run();
+}
+
+/* التحدي */
+function signQ() {
+  const pairs = [[-3, 3], [0, -4], [5, -5], [-7, -3], [3, 6], [7, 0], [-2, -9], [-6, 1], [-8, -8], [-1, -10]];
+  const [a, b] = LAB.pick(pairs);
+  return {
+    q: `ضع الإشارة المناسبة في المربع لتصبح العبارة صحيحة:<div class="big" style="margin-top:6px">${E(a, { box: '؟', id: 'sbox' }, b)}</div>`,
+    mount(box, done) {
+      box.innerHTML = `<div class="chips">${['<', '>', '='].map(g => `<button class="chip big" data-g="${g}"><span class="nm">${g === '<' ? '&lt;' : g === '>' ? '&gt;' : '='}</span></button>`).join('')}</div>`;
+      LAB.bindChips('#qbox .chip', c => {
+        const g = c.dataset.g;           /* الإشارة كما تظهر بين العددين على الشاشة: العدد الأول على اليمين */
+        const right = a > b ? '<' : a < b ? '>' : '=';
+        document.querySelectorAll('#qbox .chip').forEach(x => { x.disabled = true; if (x.dataset.g === right) x.classList.add('right'); });
+        if (g !== right) c.classList.add('wrong');
+        LAB.$('sbox').innerHTML = `<span class="nm">${right === '<' ? '&lt;' : right === '>' ? '&gt;' : '='}</span>`;
+        done(g === right, a === b ? 'العددان متساويان.' : `${S(Math.max(a, b))} أكبر من ${S(Math.min(a, b))} لأنه يقع على يمينه في خط الأعداد. الفتحة الواسعة للإشارة تكون دائماً جهة العدد الأكبر.`);
+      });
+    },
+    show: () => { drawInt('🔎 استعن بخط الأعداد'); const g = svg.querySelector('#mk'); [a, b].forEach(v => Math.abs(v) <= R && marker(v, '•', '#0ea5e9')); }
+  };
+}
+function orderQ(desc) {
+  const set = new Set(); while (set.size < 4) set.add(LAB.rnd(-12, 12));
+  const nums = [...set], sorted = nums.slice().sort((a, b) => desc ? b - a : a - b);
+  return {
+    q: `رتّب الأعداد <b>${desc ? 'تنازلياً (من الأكبر إلى الأصغر)' : 'تصاعدياً (من الأصغر إلى الأكبر)'}</b>: اضغط عليها بالترتيب.`,
+    show: () => drawScale(-12, 12, 2, desc ? '⬇ من الأكبر إلى الأصغر' : '⬆ من الأصغر إلى الأكبر'),
+    mount(box, done) {
+      let i = 0;
+      box.innerHTML = `<div class="chips">${LAB.shuffle(nums).map(v => `<button class="chip big" data-v="${v}">${S(v)}</button>`).join('')}</div>`;
+      LAB.bindChips('#qbox .chip', c => {
+        const v = +c.dataset.v;
+        if (v === sorted[i]) { c.disabled = true; c.classList.add('right'); marker(v, ar(i + 1)); snd.tick(); i++; if (i === 4) done(true, ''); }
+        else {
+          c.classList.add('wrong'); document.querySelectorAll('#qbox .chip').forEach(x => x.disabled = true);
+          svg.querySelector('#mk').innerHTML = ''; sorted.forEach((x, j) => marker(x, ar(j + 1), '#16a34a'));
+          done(false, `الترتيب الصحيح: ${E(...sorted.flatMap((x, j) => j ? ['،', x] : [x]))}`);
+        }
+      });
+    }
+  };
+}
+function makeQs() {
+  const think = LAB.shuffle([
+    { q: 'ما <b>أصغر</b> عدد صحيح موجب؟', opts: [0, 1, -1].map(v => ({ h: S(v), v })), ans: 1, why: 'الصفر ليس موجباً، فأصغر عدد صحيح موجب هو ١.' },
+    { q: 'ما <b>أكبر</b> عدد صحيح سالب؟', opts: [-1, -100, 0].map(v => ({ h: S(v), v })), ans: -1, why: `${S(-1)} هو أقرب عدد سالب إلى الصفر، فهو الأكبر بين الأعداد السالبة.` },
+    { q: 'هل يوجد <b>أكبر</b> عدد صحيح موجب؟', opts: [{ h: 'نعم', v: 1 }, { h: 'لا', v: 0 }], ans: 0, why: 'مهما كان العدد كبيراً نستطيع أن نضيف إليه ١ فنحصل على عدد أكبر منه.' }
+  ]);
+  const cold = (() => { const [a, b] = LAB.pick([[-19, -62], [-4, 3], [-12, -8], [0, -5]]); return { q: `في يوم شتوي كانت درجة الحرارة في مدينة ${S(a)} وفي مدينة أخرى ${S(b)}. أيّ الدرجتين <b>أبرد</b>؟`, opts: [a, b].map(v => ({ h: S(v) + '°', v })), ans: Math.min(a, b), why: 'الدرجة الأبرد هي العدد الأصغر، أي الذي يقع أبعد إلى اليسار.' }; })();
+  const big = (() => { const [a, b] = LAB.pick([[-5, -7], [-1, -20], [-30, 2], [0, -9]]); return { q: `أيّ العددين <b>أكبر</b>؟`, opts: LAB.shuffle([a, b]).map(v => ({ h: S(v), v })), ans: Math.max(a, b), why: `${S(Math.max(a, b))} أقرب إلى يمين خط الأعداد.` }; })();
+  return [signQ(), signQ(), big, orderQ(false), cold, think[0], signQ(), orderQ(true)];
+}
+
+LAB.start({
+  id: 'u1l2', unitClass: 'u1', unit: 'الوحدة الأولى: الأعداد الصحيحة', lesson: 'الدرس الثاني',
+  title: 'مقارنة الأعداد الصحيحة وترتيبها', realLife: 'مسابقة التصويب ودرجات الحرارة 🎯🌡️',
+  goals: ['أقارن بين عددين صحيحين باستخدام الإشارات (<span class="nm">&gt;</span>، <span class="nm">&lt;</span>، =).', 'أرتّب مجموعة من الأعداد الصحيحة تصاعدياً أو تنازلياً.'],
+  question: 'في مسابقة، حصلت طالبة على ٥- وأخرى على ٧-. أيّهما الفائزة؟ وكيف نعرف أيّ العددين أكبر؟',
+  tools: ['لوحة نتائج على شكل خط أعداد', 'بطاقات الطالبات ونقاطهن', 'مقياس درجات الحرارة'],
+  notebook: ['الموقف', 'النتيجة'],
+  nextExp: 'u1-l3-absolute.html',
+  init: () => { svg = el('svg', { role: 'img', 'aria-label': 'خط أعداد' }, LAB.$('stage')); drawInt(); },
+  reset: () => { placed = {}; drawInt(); },
+  steps: [
+    LAB.predictStep({
+      story: 'في مسابقة التصويب نحو الهدف تُضاف نقاط عند الإصابة، وتُخصم نقاط عند الخطأ.',
+      question: `حصلت <b>إيمان</b> على ${S(-5)} نقاط، وحصلت <b>هناء</b> على ${S(-7)} نقاط. أيّهما نتيجتها أفضل؟`,
+      options: [`إيمان ${S(-5)}`, `هناء ${S(-7)}`, 'متساويتان'], correct: 0,
+      enter: () => { tapFn = null; drawInt(); }
+    }),
+    { label: 'مثّل النتائج', enter: stepPlace },
+    { label: 'من الفائزة؟', enter: stepCompare },
+    { label: 'سباق الترتيب', enter: stepOrder },
+    LAB.concludeStep({
+      enter: () => { tapFn = null; PL.forEach(p => placed[p.n] = true); drawInt(); },
+      qs: [
+        { q: 'على خط الأعداد، كلما اتجهنا نحو <b>اليمين</b>:', o: ['يكبر العدد', 'يصغر العدد'], a: 0, why: 'العدد الذي على اليمين أكبر دائماً.' },
+        { q: 'أيّ عدد موجب يكون ............ أيّ عدد سالب.', o: ['أكبر من', 'أصغر من'], a: 0, why: 'الموجب يقع على يمين الصفر، والسالب على يساره.' },
+        { q: `بين عددين سالبين (مثل ${S(-5)} و${S(-7)}) يكون الأكبر هو:`, o: ['الأقرب إلى الصفر', 'الأبعد عن الصفر'], a: 0, why: `${S(-5)} أقرب إلى الصفر من ${S(-7)}، فهو أكبر.` },
+        { q: 'الترتيب <b>التصاعدي</b> يعني:', o: ['من الأصغر إلى الأكبر', 'من الأكبر إلى الأصغر'], a: 0, why: 'والتنازلي من الأكبر إلى الأصغر.' }
+      ],
+      summary: `العدد الذي يقع على <b>يمين</b> عدد آخر في خط الأعداد يكون <b>أكبر</b> منه. كل عدد موجب أكبر من الصفر، والصفر أكبر من كل عدد سالب. مثال: ${E(-5, '>', -7)} و ${E(0, '>', -3)} و ${E(4, '>', -3)}.
+        <br>التصاعدي: من الأصغر إلى الأكبر (من اليسار إلى اليمين على خط الأعداد)، والتنازلي: من الأكبر إلى الأصغر.`
+    }),
+    LAB.quizStep({ make: makeQs, leave: () => drawInt() }),
+    LAB.resultStep({
+      summary: ['العدد الأيمن على خط الأعداد هو الأكبر.', 'كل عدد موجب أكبر من أي عدد سالب، والصفر بينهما.',
+        `بين عددين سالبين: الأقرب إلى الصفر أكبر، مثل ${E(-1, '>', -10)}.`, 'الترتيب التصاعدي من الأصغر إلى الأكبر، والتنازلي من الأكبر إلى الأصغر.'],
+      enter: () => drawInt()
+    })
+  ]
+});
+addEventListener('resize', () => { if (mode === 'int' && (innerWidth < 600 ? 7 : 8) !== R) drawInt(); });
+</script>
+</body>
+</html>

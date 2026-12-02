@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>المستوى الديكارتي</title>
+<link rel="stylesheet" href="../assets/lab.css">
+</head>
+<body>
+<script src="../assets/lab.js"></script>
+<script>
+const { N, S, E, P, ar, fmt, el, anim, snd } = LAB;
+const R = 6, U = 40, C = 290, SZ = 580;
+const sx = x => C + x * U, sy = y => C - y * U;
+let svg, gq, gp, gtr, gm, bike, pos = { x: 0, y: 0 }, tapFn = null;
+const SPOTS = [{ x: 2, y: 4, ic: '🏫', n: 'المدرسة' }, { x: -2, y: 4, ic: '🕌', n: 'المسجد' }, { x: -2, y: -4, ic: '🏥', n: 'العيادة' }, { x: 2, y: -4, ic: '🥖', n: 'المخبز' }];
+const QN = ['', 'الربع الأول', 'الربع الثاني', 'الربع الثالث', 'الربع الرابع'];
+const quad = (x, y) => x > 0 && y > 0 ? 1 : x < 0 && y > 0 ? 2 : x < 0 && y < 0 ? 3 : x > 0 && y < 0 ? 4 : 0;
+const where = (x, y) => quad(x, y) ? QN[quad(x, y)] : x === 0 && y === 0 ? 'نقطة الأصل' : y === 0 ? 'على محور السينات' : 'على محور الصادات';
+const sg = v => v > 0 ? '<b style="color:#ea580c">+</b>' : v < 0 ? '<b style="color:#7c3aed">−</b>' : '٠';
+
+function build(showSpots = true) {
+  let s = `<defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1e293b"/></marker></defs>
+   <rect width="${SZ}" height="${SZ}" rx="18" fill="#f1f5f9"/><g id="gq"></g>`;
+  for (let i = -R; i <= R; i++) s += `<line x1="${sx(-R)}" x2="${sx(R)}" y1="${sy(i)}" y2="${sy(i)}" stroke="#cbd5e1" stroke-width="${i ? 1.2 : 0}"/><line y1="${sy(-R)}" y2="${sy(R)}" x1="${sx(i)}" x2="${sx(i)}" stroke="#cbd5e1" stroke-width="${i ? 1.2 : 0}"/>`;
+  s += `<line x1="${sx(-R) - 18}" x2="${sx(R) + 18}" y1="${C}" y2="${C}" stroke="#1e293b" stroke-width="4" marker-start="url(#ar)" marker-end="url(#ar)"/>
+   <line y1="${sy(-R) + 18}" y2="${sy(R) - 18}" x1="${C}" x2="${C}" stroke="#1e293b" stroke-width="4" marker-start="url(#ar)" marker-end="url(#ar)"/>
+   <text x="${sx(R) + 4}" y="${C - 14}" text-anchor="middle" font-size="22" font-weight="800" fill="#2563eb">س</text>
+   <text x="${C + 18}" y="${sy(R) - 6}" text-anchor="middle" font-size="22" font-weight="800" fill="#16a34a">ص</text>`;
+  for (let i = -R; i <= R; i++) if (i) s += `<text x="${sx(i)}" y="${C + 22}" text-anchor="middle" font-size="15" font-weight="700" class="ltr" fill="#2563eb">${fmt(i)}</text>
+     <text x="${C - 16}" y="${sy(i) + 5}" text-anchor="middle" font-size="15" font-weight="700" class="ltr" fill="#16a34a">${fmt(i)}</text>`;
+  s += `<text x="${C - 12}" y="${C + 20}" text-anchor="middle" font-size="15" font-weight="800">٠</text><g id="spots"></g><g id="gtr"></g><g id="gp"></g><g id="gm"></g>
+   <g id="bike"><circle r="17" fill="#fff" stroke="#f97316" stroke-width="3"/><text y="8" text-anchor="middle" font-size="22">🛵</text></g>`;
+  svg.innerHTML = s;
+  gq = svg.querySelector('#gq'); gp = svg.querySelector('#gp'); gtr = svg.querySelector('#gtr'); gm = svg.querySelector('#gm'); bike = svg.querySelector('#bike');
+  spots(showSpots); setBike(pos.x, pos.y);
+}
+function spots(on) {
+  svg.querySelector('#spots').innerHTML = on ? SPOTS.map(p => `<g><circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="17" fill="#fff" stroke="#4338ca" stroke-width="2"/><text x="${sx(p.x)}" y="${sy(p.y) + 8}" text-anchor="middle" font-size="22">${p.ic}</text></g>`).join('') +
+    `<text x="${C + 34}" y="${C - 10}" text-anchor="middle" font-size="13" font-weight="800" fill="#475569">الدوّار</text>` : '';
+}
+function setBike(x, y) { pos = { x, y }; bike.setAttribute('transform', `translate(${sx(x)},${sy(y)})`); }
+function dot(x, y, color = '#4338ca', label = true) {
+  el('g', { class: 'pop' }, gp, `<circle cx="${sx(x)}" cy="${sy(y)}" r="9" fill="${color}" stroke="#fff" stroke-width="3"/>` +
+    (label ? `<rect x="${sx(x) - 40}" y="${sy(y) - 40}" width="80" height="26" rx="8" fill="#fff" stroke="${color}"/><text x="${sx(x)}" y="${sy(y) - 21}" text-anchor="middle" font-size="16" font-weight="800" class="ltr" fill="${color}">(${fmt(y)} ، ${fmt(x)})</text>` : ''));
+}
+function shadeQuad(q) {
+  gq.innerHTML = ''; if (!q) return;
+  const cx = q === 1 || q === 4 ? C : sx(-R), cy = q === 1 || q === 2 ? sy(R) : C;
+  el('rect', { x: cx, y: cy, width: R * U, height: R * U, fill: ['', '#fed7aa', '#ddd6fe', '#bbf7d0', '#bae6fd'][q], opacity: .55, class: 'fade-in' }, gq);
+  el('text', { x: cx + R * U / 2, y: cy + (q <= 2 ? 34 : R * U - 16), 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 800, fill: '#334155' }, gq, `${QN[q]} ${q === 1 ? '(+،+)' : ''}`);
+}
+const svgClick = ev => {
+  if (LAB.busy || !tapFn) return;
+  const p = LAB.svgPt(svg, ev), x = Math.round((p.x - C) / U), y = Math.round((C - p.y) / U);
+  if (Math.abs(x) > R || Math.abs(y) > R) return;
+  tapFn(x, y);
+};
+
+/* حركة الدرّاجة وحساب الإزاحة */
+async function step(dx, dy) {
+  const nx = pos.x + dx, ny = pos.y + dy; if (Math.abs(nx) > R || Math.abs(ny) > R) { LAB.toast('هذه حدود الخريطة 🚧'); return; }
+  LAB.busy = true;
+  el('line', { x1: sx(pos.x), y1: sy(pos.y), x2: sx(nx), y2: sy(ny), stroke: dx ? '#2563eb' : '#16a34a', 'stroke-width': 6, 'stroke-linecap': 'round', opacity: .7 }, gtr);
+  const a = { ...pos };
+  await anim(200, p => bike.setAttribute('transform', `translate(${sx(a.x + dx * p)},${sy(a.y + dy * p)})`));
+  setBike(nx, ny); snd.tick(); LAB.busy = false; trip.h += dx; trip.v += dy; hud();
+}
+let trip = { h: 0, v: 0 };
+function hud() { LAB.hud(`<span class="pill">🛵 الموقع: ${P(pos.x, pos.y)}</span><span class="pill" style="background:#dbeafe;color:#1d4ed8">↔ أفقياً (س): ${S(trip.h)}</span><span class="pill" style="background:#dcfce7;color:#15803d">↕ رأسياً (ص): ${S(trip.v)}</span>`); }
+function resetTrip() { gtr.innerHTML = ''; setBike(0, 0); trip = { h: 0, v: 0 }; hud(); }
+const PAD = `<div class="pad" style="margin:8px 0"><span></span><button data-d="0,1">↑</button><span></span><button data-d="-1,0">←</button><button data-d="home" title="العودة إلى الدوّار" style="font-size:1rem">⭕</button><button data-d="1,0">→</button><span></span><button data-d="0,-1">↓</button><span></span></div>`;
+function bindPad() {
+  document.querySelectorAll('.pad button').forEach(b => b.onclick = () => { if (LAB.busy) return; const d = b.dataset.d; if (d === 'home') { resetTrip(); return; } const [dx, dy] = d.split(',').map(Number); step(dx, dy); });
+}
+document.addEventListener('keydown', e => { if (!document.querySelector('.pad')) return; const m = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (m) { e.preventDefault(); if (!LAB.busy) step(...m); } });
+
+/* الخطوة ١: التوصيل */
+const ORD = [{ x: 3, y: 2, n: 'بيت أحمد' }, { x: 2, y: 3, n: 'بيت سارة' }, { x: -4, y: 1, n: 'بيت جدّتي' }, { x: -3, y: -2, n: 'دكان أبو علي' }];
+function stepDeliver() {
+  let k = 0; gp.innerHTML = ''; shadeQuad(0); resetTrip(); tapFn = null;
+  LAB.panel(`<h2>🛵 التجربة ١: سائق التوصيل</h2>
+    <p>أنت سائق توصيل، تنطلق دائماً من <b>الدوّار ${P(0, 0)}</b>. العنوان يُكتب <b>زوجاً مرتّباً</b>: العدد الأول للحركة <b style="color:#2563eb">الأفقية (س)</b>، والثاني للحركة <b style="color:#16a34a">الرأسية (ص)</b>.</p>
+    <div class="q" id="ord"></div>${PAD}
+    <div class="actions"><button class="btn go" id="give">📦 سلّم الطلب</button></div><div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn()}</div>`);
+  bindPad();
+  const show = () => { const o = ORD[k]; LAB.$('ord').innerHTML = `📦 الطلب ${ar(k + 1)} من ${ar(ORD.length)}: أوصله إلى <b>${o.n}</b> في العنوان <span class="big">${P(o.x, o.y)}</span>`; };
+  show();
+  LAB.$('give').onclick = () => {
+    if (k >= ORD.length) return;
+    const o = ORD[k];
+    if (pos.x === o.x && pos.y === o.y) {
+      snd.ok(); dot(o.x, o.y, '#f97316');
+      LAB.row([`${o.n} ${P(o.x, o.y)}`, S(trip.h) + (trip.h > 0 ? ' يميناً' : trip.h < 0 ? ' يساراً' : ''), S(trip.v) + (trip.v > 0 ? ' أعلى' : trip.v < 0 ? ' أسفل' : ''), where(o.x, o.y)], 'd' + k);
+      LAB.fb(`✅ وصل الطلب! تحركت أفقياً ${S(o.x)} ثم رأسياً ${S(o.y)}.${k === 1 ? ' <br>🤔 قارن عنوان سارة '+P(2, 3)+' بعنوان أحمد '+P(3, 2)+': هل هما المكان نفسه؟' : ''}`, 'ok');
+      k++;
+      setTimeout(() => { resetTrip(); if (k < ORD.length) show(); else { LAB.$('ord').innerHTML = '🎉 أوصلت كل الطلبات!'; LAB.enableNext(); } }, 1400);
+    } else {
+      snd.bad();
+      LAB.fb(`أنت الآن عند ${P(pos.x, pos.y)} وليس عند ${P(o.x, o.y)}. تذكّر: العدد الأول أفقياً (${o.x > 0 ? 'يميناً' : 'يساراً'} ${ar(Math.abs(o.x))})، والثاني رأسياً (${o.y > 0 ? 'للأعلى' : 'للأسفل'} ${ar(Math.abs(o.y))}). اضغط ⭕ للبدء من جديد.`, 'warn');
+    }
+  };
+}
+
+/* الخطوة ٢: الأرباع */
+function stepQuads() {
+  gp.innerHTML = ''; gtr.innerHTML = ''; setBike(0, 0); bike.style.display = 'none'; LAB.hud('');
+  const got = new Set();
+  LAB.panel(`<h2>🗺️ التجربة ٢: أرباع الخريطة</h2>
+    <p>المحوران يقسمان الخريطة إلى <b>أربعة أرباع</b>. اضغط على نقاط في أماكن مختلفة، ولاحظ إشارتي س وص في كل ربع.</p>
+    <div class="q">ضع نقطة في <b>كل ربع</b> من الأرباع الأربعة، ونقطة واحدة <b>على أحد المحورين</b>.</div>
+    <p class="muted" id="cnt"></p><div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn()}</div>`);
+  const upd = () => { LAB.$('cnt').innerHTML = [1, 2, 3, 4].map(q => `${got.has(q) ? '✅' : '⬜'} ${QN[q]}`).join(' · ') + ` · ${got.has(0) ? '✅' : '⬜'} على محور`; };
+  upd();
+  tapFn = (x, y) => {
+    const q = quad(x, y); shadeQuad(q); dot(x, y, q ? ['', '#ea580c', '#7c3aed', '#16a34a', '#0284c7'][q] : '#334155');
+    snd.pop(); got.add(q);
+    LAB.row([P(x, y), sg(x), sg(y), where(x, y)], 'q' + x + ',' + y);
+    LAB.fb(`النقطة ${P(x, y)}: الإحداثي السيني ${S(x)}، والإحداثي الصادي ${S(y)}. تقع في <b>${where(x, y)}</b>.`, 'info');
+    upd(); if ([0, 1, 2, 3, 4].every(i => got.has(i))) { LAB.enableNext(); LAB.fb('🎉 ممتاز! انظر إلى عمودي الإشارات في دفتر الملاحظات: هل لكل ربع نمط خاص؟', 'ok'); snd.win(); }
+  };
+}
+
+/* التحدي */
+function makeQs() {
+  const randP = q => { const sx_ = q === 1 || q === 4 ? 1 : -1, sy_ = q <= 2 ? 1 : -1; return { x: sx_ * LAB.rnd(1, 5), y: sy_ * LAB.rnd(1, 5) }; };
+  const tapQ = () => {
+    let p = randP(LAB.rnd(1, 4)); if (p.x === p.y || p.x === -p.y) p.y = p.y > 0 ? p.y - 1 || 2 : p.y + 1 || -2;
+    return {
+      q: `اضغط على موقع النقطة <span class="big">${P(p.x, p.y)}</span> في المستوى الديكارتي.`,
+      mount(box, done) { box.innerHTML = '<p class="muted">👆 اضغط على تقاطع خطَّي الشبكة الصحيح.</p>'; tapFn = (x, y) => { tapFn = null; const ok = x === p.x && y === p.y; if (!ok) dot(x, y, '#dc2626'); dot(p.x, p.y, '#16a34a'); done(ok, `النقطة ${P(p.x, p.y)}: نتحرك ${p.x > 0 ? 'يميناً' : 'يساراً'} ${ar(Math.abs(p.x))} ثم ${p.y > 0 ? 'للأعلى' : 'للأسفل'} ${ar(Math.abs(p.y))}.`); }; }
+    };
+  };
+  const nameQ = () => {
+    const sp = LAB.pick(SPOTS);
+    const opts = LAB.shuffle([[sp.x, sp.y], [sp.y, sp.x], [-sp.x, sp.y], [sp.x, -sp.y]]);
+    return { q: `ما الزوج المرتّب الذي يمثّل موقع ${sp.n} ${sp.ic}؟`, show: () => spots(true), opts: opts.map(o => ({ h: P(o[0], o[1]), v: o.join() })), ans: [sp.x, sp.y].join(), why: `${sp.n}: ${ar(Math.abs(sp.x))} ${sp.x > 0 ? 'يميناً' : 'يساراً'} (س = ${S(sp.x)}) و${ar(Math.abs(sp.y))} ${sp.y > 0 ? 'للأعلى' : 'للأسفل'} (ص = ${S(sp.y)}).` };
+  };
+  const quadQ = () => { const q = LAB.rnd(1, 4), p = randP(q); return { q: `في أيّ ربع تقع النقطة ${P(p.x, p.y)}؟`, opts: [1, 2, 3, 4].map(i => ({ h: QN[i], v: i })), ans: q, why: `إشارة س ${sg(p.x)} وإشارة ص ${sg(p.y)}، إذن تقع في ${QN[q]}.`, after: () => { shadeQuad(q); dot(p.x, p.y); } }; };
+  const axisQ = LAB.pick([
+    { q: 'نقطة تقع <b>على محور السينات</b>. ما قيمة إحداثيها الصادي (ص)؟', opts: [0, 1, -1].map(v => ({ h: S(v), v })), ans: 0, why: `مثل النقطة ${P(4, 0)}: لا نتحرك رأسياً أبداً، فـ ص = ٠.` },
+    { q: 'نقطة تقع <b>على محور الصادات</b>. ما قيمة إحداثيها السيني (س)؟', opts: [0, 1, -1].map(v => ({ h: S(v), v })), ans: 0, why: `مثل النقطة ${P(0, -3)}: لا نتحرك أفقياً، فـ س = ٠.` }
+  ]);
+  const signQ = () => { const q = LAB.rnd(1, 4); const pats = { 1: '(+ ، +)', 2: '(− ، +)', 3: '(− ، −)', 4: '(+ ، −)' }; return { q: `ما إشارتا الإحداثيين (س، ص) لأي نقطة في <b>${QN[q]}</b>؟`, opts: LAB.shuffle([1, 2, 3, 4]).map(i => ({ h: `<span dir="rtl">س ${i === 1 || i === 4 ? '+' : '−'} ، ص ${i <= 2 ? '+' : '−'}</span>`, v: i })), ans: q, why: `${QN[q]}: س ${q === 1 || q === 4 ? 'موجب' : 'سالب'} وص ${q <= 2 ? 'موجب' : 'سالب'}.` }; };
+  const originQ = { q: 'ما إحداثيات نقطة الأصل (نقطة تقاطع المحورين)؟', opts: [[0, 0], [1, 1], [0, 1]].map(o => ({ h: P(o[0], o[1]), v: o.join() })), ans: '0,0', why: 'نقطة الأصل هي الدوّار في خريطتنا: لا حركة أفقية ولا رأسية.' };
+  return [tapQ(), nameQ(), quadQ(), tapQ(), signQ(), axisQ, tapQ(), originQ];
+}
+function cleanStage(showSpots) { tapFn = null; gp.innerHTML = ''; gtr.innerHTML = ''; shadeQuad(0); bike.style.display = 'none'; spots(showSpots); LAB.hud(''); }
+
+LAB.start({
+  id: 'u2l1', unitClass: 'u2', unit: 'وحدة الهندسة والقياس', lesson: 'الدرس الأول',
+  title: 'المستوى الديكارتي', realLife: 'سائق التوصيل في خريطة الحيّ 🛵',
+  goals: ['أتعرّف إلى مفهوم المستوى الديكارتي.', 'أحدّد موقع نقطة في المستوى الديكارتي بزوج مرتّب (س، ص).'],
+  question: 'كيف يصل سائق التوصيل إلى بيت بدقة إذا أعطيناه عددين فقط؟ وهل يهمّ ترتيب العددين؟',
+  tools: ['خريطة حيّ مرسومة على شبكة', 'محور السينات (أفقي) ومحور الصادات (رأسي)', 'دراجة توصيل وأسهم تحكّم'],
+  notebook: ['النقطة', 'س (أفقي)', 'ص (رأسي)', 'الموقع'],
+  nextExp: 'u2-l2-transform.html',
+  init: () => { svg = el('svg', { viewBox: `0 0 ${SZ} ${SZ}`, role: 'img', 'aria-label': 'مستوى ديكارتي على شكل خريطة' }, LAB.$('stage')); svg.style.maxWidth = '620px'; svg.style.margin = '0 auto'; svg.addEventListener('click', svgClick); build(); hud(); },
+  reset: () => { bike.style.display = ''; resetTrip(); gp.innerHTML = ''; shadeQuad(0); },
+  steps: [
+    LAB.predictStep({
+      story: 'في خريطة الحيّ، الدوّار في المنتصف هو نقطة البداية. خطّ أفقي اسمه <b>محور السينات (س)</b>، وخط رأسي اسمه <b>محور الصادات (ص)</b>.',
+      question: `طُلب من سائق التوصيل أن يذهب إلى العنوان ${P(3, 2)}. كيف يتحرك من الدوّار؟`,
+      options: ['٣ وحدات أفقياً (يميناً)، ثم وحدتين رأسياً (للأعلى)', 'وحدتين أفقياً، ثم ٣ وحدات رأسياً', 'لا فرق، النتيجة واحدة'], correct: 0,
+      enter: () => { cleanStage(true); bike.style.display = ''; setBike(0, 0); }
+    }),
+    { label: 'سائق التوصيل', enter: () => { bike.style.display = ''; spots(true); stepDeliver(); } },
+    { label: 'أرباع الخريطة', enter: () => { spots(false); stepQuads(); } },
+    LAB.concludeStep({
+      enter: () => cleanStage(false),
+      qs: [
+        { q: `في الزوج المرتّب ${P('س', 'ص')} العدد الأول يمثّل:`, o: ['الحركة الأفقية (الإحداثي السيني)', 'الحركة الرأسية (الإحداثي الصادي)'], a: 0, why: 'نبدأ دائماً بالأفقي ثم الرأسي.' },
+        { q: `هل النقطتان ${P(3, 2)} و${P(2, 3)} في المكان نفسه؟`, o: ['نعم', 'لا، الترتيب يغيّر المكان'], a: 1, why: 'لذلك نسمّيه «زوجاً مرتّباً»: ترتيب العددين مهم.' },
+        { q: 'في <b>الربع الثاني</b> تكون إشارتا (س، ص):', o: ['س سالب، ص موجب', 'س موجب، ص سالب', 'كلاهما سالب'], a: 0, why: 'الربع الثاني على يسار محور الصادات وفوق محور السينات.' },
+        { q: 'النقطة التي تقع على محور السينات يكون إحداثيها الصادي:', o: ['صفراً', 'موجباً دائماً', 'سالباً دائماً'], a: 0, why: 'مثل (٤، ٠) و(٣-، ٠).' }
+      ],
+      summary: `<b>المستوى الديكارتي</b> ينشأ من تقاطع خطَّي أعداد متعامدين: الأفقي <b>محور السينات (س)</b> والرأسي <b>محور الصادات (ص)</b>، ونقطة تقاطعهما <b>نقطة الأصل</b> ${P(0, 0)}.
+        <br>كل نقطة يعبَّر عنها بزوج مرتّب ${P('س', 'ص')}: س الإحداثي السيني، وص الإحداثي الصادي.
+        <br>الربع الأول (+، +) · الربع الثاني (−، +) · الربع الثالث (−، −) · الربع الرابع (+، −).`
+    }),
+    LAB.quizStep({ make: () => makeQs().map(q => { const sh = q.show; q.show = () => { cleanStage(false); if (sh) sh(); }; return q; }) }),
+    LAB.resultStep({
+      enter: () => { cleanStage(true); },
+      summary: [`الزوج المرتّب ${P('س', 'ص')}: الأول أفقي (سيني) والثاني رأسي (صادي)، وترتيبهما مهم.`, `نقطة الأصل ${P(0, 0)} هي تقاطع المحورين.`,
+        'إشارات الأرباع: الأول (+،+)، الثاني (−،+)، الثالث (−،−)، الرابع (+،−).', 'النقطة على محور السينات صاديها ٠، والنقطة على محور الصادات سينيها ٠.']
+    })
+  ]
+});
+</script>
+</body>
+</html>

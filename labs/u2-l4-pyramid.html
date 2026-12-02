@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الهرم الرباعي</title>
+<link rel="stylesheet" href="../assets/lab.css">
+</head>
+<body>
+<script src="../assets/lab.js"></script>
+<script>
+const { N, S, E, ar, fmt, el, anim, snd } = LAB;
+const VW = 600, VH = 440, CX = 300, HA = 1, PSI = 0.62;
+let K = 56, CY = 262;
+const C4 = [[-1, -1, 0], [1, -1, 0], [1, 1, 0], [-1, 1, 0]], OUT = [[0, -1, 0], [1, 0, 0], [0, 1, 0], [-1, 0, 0]];
+const TC = ['#fb923c', '#f472b6', '#60a5fa', '#34d399'];
+const NETS = {
+  A: { n: 'الشبكة أ', tris: [0, 1, 2, 3].map(e => ({ e, s: 2.2 })) },
+  B: { n: 'الشبكة ب', tris: [0, 1, 2].map(e => ({ e, s: 2.2 })) },
+  C: { n: 'الشبكة ج', tris: [0, 1, 2, 3].map(e => ({ e, s: 0.75 })) },
+  D: { n: 'الشبكة د', tris: [0, 1, 2, 3].map(e => ({ e, s: e % 2 ? 1.35 : 2.4 })) },
+  E: { n: 'الشبكة هـ', tris: [0, 1, 2, 3].map(e => ({ e, s: 1.5 })) }
+};
+let svg, net = NETS.A, T = 0, yaw = 0.5, labels = false, hlFn = null;
+
+function triPts(tr, t) {
+  const c1 = C4[tr.e], c2 = C4[(tr.e + 1) % 4], o = OUT[tr.e];
+  const m = [(c1[0] + c2[0]) / 2, (c1[1] + c2[1]) / 2, 0];
+  const thMax = tr.s >= HA ? Math.acos(-HA / tr.s) : Math.PI * .56, th = thMax * t;
+  return [c1, c2, [m[0] + tr.s * Math.cos(th) * o[0], m[1] + tr.s * Math.cos(th) * o[1], tr.s * Math.sin(th)]];
+}
+function pr([x, y, z]) {
+  const xr = x * Math.cos(yaw) - y * Math.sin(yaw), yr = x * Math.sin(yaw) + y * Math.cos(yaw);
+  return { X: CX + K * xr, Y: CY - K * (z * Math.cos(PSI) + yr * Math.sin(PSI)), d: -yr * Math.cos(PSI) + z * Math.sin(PSI) };
+}
+const pts = arr => arr.map(p => { const q = pr(p); return q.X.toFixed(1) + ',' + q.Y.toFixed(1); }).join(' ');
+function apexes(t = T) { return net.tris.map(tr => triPts(tr, t)[2]); }
+function closed() {
+  if (net.tris.length < 4) return false;
+  const a = apexes(1); return a.every(p => Math.hypot(p[0] - a[0][0], p[1] - a[0][1], p[2] - a[0][2]) < .05);
+}
+function draw() {
+  K = 54 + 42 * T; CY = 262 + 40 * T;
+  const faces = [{ p: C4, fill: '#fde68a', name: 'base' }].concat(net.tris.map((tr, i) => ({ p: triPts(tr, T), fill: TC[tr.e], name: 't' + tr.e })));
+  faces.forEach(f => f.d = f.p.reduce((s, q) => s + pr(q).d, 0) / f.p.length);
+  faces.sort((a, b) => a.d - b.d);
+  let s = `<rect width="${VW}" height="${VH}" rx="18" fill="#f0f9ff"/><ellipse cx="${CX}" cy="${CY + 40 + 30 * (1 - T)}" rx="230" ry="40" fill="#bbf7d0" opacity=".5"/>
+    ${faces.map(f => `<polygon points="${pts(f.p)}" fill="${f.fill}" fill-opacity="${f.name === 'base' ? .95 : .9}" stroke="#1e293b" stroke-width="2" stroke-linejoin="round"/>`).join('')}`;
+  if (labels && T >= .999 && closed()) {
+    const ap = apexes(1)[0], o = [0, 0, 0], mid = [0, -1, 0];
+    const L = (p, t, dx, dy, c = '#1e293b') => { const q = pr(p); return `<text x="${q.X + dx}" y="${q.Y + dy}" text-anchor="middle" font-size="16" font-weight="800" fill="${c}" stroke="#fff" stroke-width="4" paint-order="stroke">${t}</text>`; };
+    const ln = (a, b, c, dash) => { const p1 = pr(a), p2 = pr(b); return `<line x1="${p1.X}" y1="${p1.Y}" x2="${p2.X}" y2="${p2.Y}" stroke="${c}" stroke-width="3" ${dash ? 'stroke-dasharray="6 5"' : ''}/>`; };
+    s += ln(o, ap, '#dc2626', 1) + ln(mid, ap, '#7c3aed', 1) + `<circle cx="${pr(ap).X}" cy="${pr(ap).Y}" r="6" fill="#111"/>` +
+      L(ap, 'رأس الهرم', 0, -14) + L([0, 0, .9], 'ارتفاع الهرم', -52, 0, '#dc2626') + L([0, -.5, 1], 'الارتفاع الجانبي', 66, 6, '#7c3aed') +
+      L([.6, -.9, 0], 'القاعدة (مربع)', 0, 26, '#92400e') + L([1.0, -.2, .9], 'حرف جانبي', 34, 0, '#0f766e');
+  }
+  s += '<g id="hl"></g>';
+  svg.innerHTML = s;
+  if (hlFn) hlFn(svg.querySelector('#hl'));
+}
+async function foldTo(t1, dur = 1500) {
+  LAB.lock(true); const t0 = T;
+  await anim(dur * Math.abs(t1 - t0) + 50, p => { T = t0 + (t1 - t0) * LAB.ease(p); draw(); syncSlider(); });
+  T = t1; draw(); syncSlider(); LAB.lock(false);
+}
+function syncSlider() { const s = LAB.$('fold'); if (s) s.value = Math.round(T * 100); const v = LAB.$('fv'); if (v) v.textContent = ar(Math.round(T * 100)) + '٪'; }
+const controls = (extra = '') => `<div class="ctrl"><label>🔄 الطيّ <input type="range" id="fold" min="0" max="100" value="${Math.round(T * 100)}"><b id="fv"></b></label>
+  <label>↔ تدوير <input type="range" id="yaw" min="-180" max="180" value="${Math.round(yaw * 180 / Math.PI)}"></label>${extra}</div>`;
+function bindControls(onFold) {
+  LAB.$('fold').oninput = e => { T = e.target.value / 100; draw(); syncSlider(); onFold && onFold(); };
+  LAB.$('yaw').oninput = e => { yaw = e.target.value * Math.PI / 180; draw(); };
+  syncSlider();
+}
+
+/* الخطوة ١: الطيّ */
+function stepFold() {
+  net = NETS.A; T = 0; labels = false; hlFn = null; draw();
+  const done = () => { if (T >= .999) { LAB.$('lbl').disabled = false; LAB.enableNext(); if (!LAB.rows('f').length) { LAB.row(['طويت شبكة: مربع + ٤ مثلثات متطابقة', 'التقت رؤوس المثلثات الأربعة في نقطة واحدة وتكوّن هرم رباعي'], 'f1'); snd.ok(); LAB.fb('🎉 تكوّن <b>هرم رباعي</b>! رؤوس المثلثات الأربعة التقت في نقطة واحدة. اضغط «أظهر الأسماء» ودوّر الهرم لتتعرّف أجزاءه.', 'ok'); } } };
+  LAB.panel(`<h2>⛺ التجربة ١: اطوِ الشبكة إلى خيمة</h2>
+    <p>هذه <b>شبكة</b> من الورق المقوّى: مربع في الوسط، وعلى كل ضلع مثلث متساوي الساقين. اسحب منزلقة الطيّ أو اضغط «اطوِ»، وشاهد ماذا يتكوّن.</p>
+    ${controls()}<div class="actions"><button class="btn go" id="play">▶ اطوِ</button><button class="btn alt" id="unf">↩ افرد</button><button class="btn" id="lbl" disabled>🏷️ أظهر الأسماء</button></div>
+    <div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn(null, LAB.rows('f').length > 0)}</div>`);
+  bindControls(done);
+  LAB.$('play').onclick = async () => { await foldTo(1); done(); };
+  LAB.$('unf').onclick = () => { labels = false; foldTo(0); };
+  LAB.$('lbl').onclick = () => { labels = !labels; draw(); LAB.$('lbl').textContent = labels ? '🏷️ أخفِ الأسماء' : '🏷️ أظهر الأسماء'; };
+}
+
+/* الخطوة ٢: عدّ العناصر */
+function stepCount() {
+  net = NETS.A; T = 1; labels = false; hlFn = null; draw();
+  const ap = apexes(1)[0];
+  const SETS = {
+    faces: { n: 'الأوجه', items: [{ f: C4, c: 'القاعدة' }].concat([0, 1, 2, 3].map(e => ({ f: triPts(NETS.A.tris[e], 1), c: 'وجه جانبي' }))), note: '١ قاعدة مربعة + ٤ أوجه جانبية مثلثة' },
+    edges: { n: 'الأحرف', items: [0, 1, 2, 3].map(i => ({ e: [C4[i], C4[(i + 1) % 4]], c: 'حرف قاعدة' })).concat([0, 1, 2, 3].map(i => ({ e: [C4[i], ap], c: 'حرف جانبي' }))), note: '٤ أحرف للقاعدة + ٤ أحرف جانبية' },
+    verts: { n: 'الرؤوس', items: C4.map(v => ({ v, c: 'رأس القاعدة' })).concat([{ v: ap, c: 'رأس الهرم' }]), note: '٤ رؤوس للقاعدة + رأس الهرم' }
+  };
+  LAB.panel(`<h2>🔢 التجربة ٢: عُدّ عناصر الهرم</h2><p>اضغط كل زر، وراقب العناصر وهي تُضاء واحداً بعد الآخر. دوّر الهرم لترى العناصر الخلفية.</p>
+    ${controls()}
+    <div class="actions"><button class="btn alt" data-k="faces">🟧 الأوجه</button><button class="btn alt" data-k="edges">📏 الأحرف</button><button class="btn alt" data-k="verts">🔴 الرؤوس</button></div>
+    <div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn(null, LAB.rows('n').length >= 3)}</div>`);
+  bindControls(); LAB.$('fold').disabled = true;
+  document.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => {
+    const st = SETS[b.dataset.k]; LAB.lock(true); let shown = [];
+    for (let i = 0; i < st.items.length; i++) {
+      shown.push(st.items[i]);
+      hlFn = g => shown.forEach((it, j) => {
+        const lab = (q) => `<circle cx="${q.X}" cy="${q.Y}" r="13" fill="#111"/><text x="${q.X}" y="${q.Y + 5}" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">${ar(j + 1)}</text>`;
+        if (it.f) { g.insertAdjacentHTML('beforeend', `<polygon points="${pts(it.f)}" fill="#facc15" fill-opacity="${j === shown.length - 1 ? .75 : .25}" stroke="#a16207" stroke-width="3"/>`); const c = it.f.reduce((a, p) => [a[0] + p[0] / it.f.length, a[1] + p[1] / it.f.length, a[2] + p[2] / it.f.length], [0, 0, 0]); g.insertAdjacentHTML('beforeend', lab(pr(c))); }
+        if (it.e) { const a = pr(it.e[0]), b2 = pr(it.e[1]); g.insertAdjacentHTML('beforeend', `<line x1="${a.X}" y1="${a.Y}" x2="${b2.X}" y2="${b2.Y}" stroke="#dc2626" stroke-width="${j === shown.length - 1 ? 8 : 5}" stroke-linecap="round"/>`); g.insertAdjacentHTML('beforeend', lab({ X: (a.X + b2.X) / 2, Y: (a.Y + b2.Y) / 2 })); }
+        if (it.v) { const q = pr(it.v); g.insertAdjacentHTML('beforeend', `<circle cx="${q.X}" cy="${q.Y}" r="${j === shown.length - 1 ? 14 : 10}" fill="#dc2626" opacity=".85"/>` + lab({ X: q.X + 18, Y: q.Y - 14 })); }
+      });
+      draw(); snd.tick(); LAB.fb(`${st.n}: ${ar(i + 1)} (${st.items[i].c})`, 'info');
+      await LAB.sleep(650);
+    }
+    LAB.lock(false); snd.ok();
+    LAB.row([`عدد ${st.n}`, `<b>${ar(st.items.length)}</b>: ${st.note}`], 'n' + b.dataset.k);
+    LAB.fb(`✅ عدد ${st.n} = <b>${ar(st.items.length)}</b> (${st.note}).`, 'ok');
+    if (LAB.rows('n').length >= 3) LAB.enableNext();
+  });
+}
+
+/* الخطوة ٣: هل تُطوى إلى هرم رباعي قائم منتظم؟ */
+function netThumb(nt, size = 120) {
+  const k = size / 7.2, c = size / 2, P2 = p => `${(c + p[0] * k).toFixed(1)},${(c - p[1] * k).toFixed(1)}`;
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size * .8}" height="${size * .8}"><polygon points="${C4.map(P2).join(' ')}" fill="#fde68a" stroke="#1e293b" stroke-width="1.5"/>${nt.tris.map(tr => `<polygon points="${triPts(tr, 0).map(P2).join(' ')}" fill="${TC[tr.e]}" stroke="#1e293b" stroke-width="1.5"/>`).join('')}</svg>`;
+}
+function stepTest() {
+  T = 0; labels = false; hlFn = null; let cur = null, guess = null;
+  const keys = ['B', 'C', 'D', 'E'];
+  LAB.panel(`<h2>🧐 التجربة ٣: هل تُطوى كل شبكة إلى هرم؟</h2><p>اختر شبكة، وتوقّع: هل تكوّن <b>هرماً رباعياً قائماً منتظماً</b>؟ ثم اطوِها لتتأكد. اختبر الشبكات الأربع.</p>
+    <div class="chips" id="nets">${keys.map(k => `<button class="chip" data-k="${k}">${netThumb(NETS[k])}<br>${NETS[k].n}</button>`).join('')}</div>
+    <div id="tst"></div><div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn(null, keys.every(k => LAB.rows('t' + k).length))}</div>`);
+  const mark = () => document.querySelectorAll('#nets .chip').forEach(b => { if (LAB.rows('t' + b.dataset.k).length) b.classList.add('right'); });
+  mark();
+  LAB.bindChips('#nets .chip', b => {
+    if (LAB.busy) return; cur = b.dataset.k; net = NETS[cur]; T = 0; draw(); guess = null; snd.pop();
+    document.querySelectorAll('#nets .chip').forEach(x => x.classList.remove('sel')); b.classList.add('sel');
+    LAB.$('tst').innerHTML = `<div class="q">هل تُطوى ${net.n} إلى هرم رباعي قائم منتظم؟</div><div class="chips"><button class="chip" data-g="1">نعم ✔</button><button class="chip" data-g="0">لا ✘</button></div>`;
+    LAB.$('fb').className = 'fb';
+    LAB.bindChips('#tst .chip', c => {
+      if (guess !== null) return; guess = +c.dataset.g; c.classList.add('sel');
+      foldTo(1, 1600).then(() => {
+        const ok = closed();
+        const why = ok ? 'التقت رؤوس المثلثات الأربعة في نقطة واحدة.' : net.tris.length < 4 ? 'ينقصها وجه جانبي! بقي جانب من الهرم مفتوحاً.' : net.tris[0].s < HA ? 'المثلثات قصيرة جداً، فلم تلتقِ رؤوسها أبداً.' : 'المثلثات غير متطابقة، فالتقت رؤوسها في أماكن مختلفة.';
+        const right = (guess === 1) === ok; right ? snd.ok() : snd.bad();
+        LAB.row([net.n, `توقّعت: ${guess ? 'نعم' : 'لا'} · النتيجة: <b>${ok ? 'تكوّن هرم ✔' : 'لم يتكوّن هرم ✘'}</b>`], 't' + cur);
+        LAB.fb(`${right ? '🎯 توقّعك صحيح!' : '🔬 التجربة أظهرت غير ما توقّعت.'} ${why}`, right ? 'ok' : 'info');
+        mark(); if (keys.every(k => LAB.rows('t' + k).length)) LAB.enableNext();
+      });
+    });
+  });
+}
+
+function makeQs() {
+  const show3d = () => { net = NETS.A; T = 1; labels = false; hlFn = null; draw(); };
+  const hi = (fn) => () => { show3d(); hlFn = fn; draw(); };
+  const ap = () => apexes(1)[0];
+  const nameQ = LAB.pick([
+    { q: 'ما اسم النقطة المضاءة باللون الأحمر؟', show: hi(g => { const q = pr(ap()); g.innerHTML = `<circle cx="${q.X}" cy="${q.Y}" r="14" fill="#dc2626"/>`; }), opts: [{ h: 'رأس الهرم', v: 1 }, { h: 'قاعدة الهرم', v: 2 }, { h: 'حرف جانبي', v: 3 }], ans: 1, why: 'رأس الهرم: النقطة التي تلتقي فيها الأوجه الجانبية.' },
+    { q: 'ما اسم القطعة المضاءة باللون الأحمر؟', show: hi(g => { const a = pr(C4[1]), b = pr(ap()); g.innerHTML = `<line x1="${a.X}" y1="${a.Y}" x2="${b.X}" y2="${b.Y}" stroke="#dc2626" stroke-width="8" stroke-linecap="round"/>`; }), opts: [{ h: 'حرف جانبي', v: 1 }, { h: 'ارتفاع الهرم', v: 2 }, { h: 'حرف القاعدة', v: 3 }], ans: 1, why: 'الحرف الجانبي يصل رأس القاعدة برأس الهرم.' }
+  ]);
+  const thumbQ = (k, ok) => ({ q: `هل تمثّل هذه الشبكة شبكة هرم رباعي قائم منتظم؟<div style="text-align:center">${netThumb(NETS[k], 150)}</div>`, show: () => { net = NETS[k]; T = 0; labels = false; hlFn = null; draw(); }, tf: true, ans: ok, why: ok ? 'مربع، وعلى كل ضلع مثلث، والمثلثات الأربعة متطابقة.' : 'يجب أن تكون قاعدة مربعة وأربعة مثلثات متطابقة تلتقي رؤوسها.', after: () => foldTo(1, 1200) });
+  return [
+    { q: 'كم عدد أوجه الهرم الرباعي (مع القاعدة)؟', show: show3d, opts: [4, 5, 6, 8].map(v => ({ h: ar(v), v })), ans: 5, why: 'قاعدة واحدة + ٤ أوجه جانبية.' },
+    { q: 'كم عدد أحرف الهرم الرباعي؟', show: show3d, opts: [4, 5, 8, 12].map(v => ({ h: ar(v), v })), ans: 8, why: '٤ أحرف للقاعدة + ٤ أحرف جانبية.' },
+    nameQ,
+    thumbQ('A', true),
+    { q: 'كم عدد رؤوس الهرم الرباعي؟', show: show3d, opts: [4, 5, 6, 8].map(v => ({ h: ar(v), v })), ans: 5, why: '٤ رؤوس للقاعدة + رأس الهرم.' },
+    thumbQ(LAB.pick(['B', 'D']), false),
+    { q: 'قاعدة الهرم الرباعي القائم المنتظم على شكل:', show: show3d, opts: [{ h: 'مربع', v: 1 }, { h: 'مثلث', v: 2 }, { h: 'دائرة', v: 3 }], ans: 1, why: 'قاعدة رباعية منتظمة، أي مربع.' },
+    { q: 'الأوجه الجانبية للهرم الرباعي المنتظم:', show: show3d, opts: [{ h: '٤ مثلثات متطابقة', v: 1 }, { h: '٤ مربعات', v: 2 }, { h: 'مثلثان ومربعان', v: 3 }], ans: 1, why: 'أربعة أوجه مثلثة الشكل تلتقي في رأس الهرم.' }
+  ];
+}
+
+LAB.start({
+  id: 'u2l4', unitClass: 'u2', unit: 'وحدة الهندسة والقياس', lesson: 'الدرس الرابع',
+  title: 'الهرم الرباعي', realLife: 'طيّ شبكة إلى خيمة ⛺',
+  goals: ['أتعرّف إلى خصائص الهرم الرباعي (القاعدة، الأوجه الجانبية، الأحرف، الرؤوس، الارتفاع).', 'أتعرّف إلى شبكة الهرم الرباعي.'],
+  question: 'كيف نصنع خيمة على شكل هرم من قطعة قماش مسطّحة؟ وأيّ الأشكال المسطّحة تصلح لذلك؟',
+  tools: ['شبكة من الورق المقوّى (مربع وأربعة مثلثات)', 'منزلقة للطيّ ومنزلقة للتدوير', 'شبكات مختلفة لاختبارها'],
+  notebook: ['ماذا فعلت؟', 'ماذا لاحظت؟'],
+  nextExp: 'u2-l5-pyramid-area.html',
+  init: () => { svg = el('svg', { viewBox: `0 0 ${VW} ${VH}`, role: 'img', 'aria-label': 'شبكة هرم تُطوى' }, LAB.$('stage')); svg.style.maxWidth = '660px'; svg.style.margin = '0 auto'; draw(); },
+  reset: () => { net = NETS.A; T = 0; labels = false; hlFn = null; draw(); },
+  steps: [
+    LAB.predictStep({
+      story: 'نريد أن نصنع خيمة على شكل <b>هرم رباعي</b>: أرضيتها مربعة، وجوانبها مثلثات تلتقي في الأعلى.',
+      question: 'كم <b>وجهاً</b> (سطحاً مستوياً) للهرم الرباعي، مع أرضيته؟',
+      options: [ar(4), ar(5), ar(6), ar(8)], correct: 1,
+      enter: () => { net = NETS.A; T = .55; labels = false; hlFn = null; draw(); }
+    }),
+    { label: 'اطوِ الشبكة', enter: stepFold },
+    { label: 'عُدّ العناصر', enter: stepCount },
+    { label: 'هل تُطوى؟', enter: stepTest },
+    LAB.concludeStep({
+      enter: () => { net = NETS.A; T = 1; labels = true; hlFn = null; draw(); },
+      qs: [
+        { q: 'قاعدة الهرم الرباعي القائم المنتظم:', o: ['مربع', 'مستطيل غير مربع', 'مثلث'], a: 0, why: 'قاعدة رباعية منتظمة.' },
+        { q: 'الأوجه الجانبية:', o: ['٤ مثلثات متطابقة تلتقي في رأس الهرم', '٤ مثلثات مختلفة', '٣ مثلثات'], a: 0, why: 'هذا ما رأيناه في الشبكة أ، وفشلت الشبكات ب وج ود.' },
+        { q: 'عدد (الأوجه، الأحرف، الرؤوس) للهرم الرباعي:', o: ['(٥، ٨، ٥)', '(٤، ٦، ٤)', '(٦، ١٢، ٨)'], a: 0, why: 'كما عددناها في التجربة الثانية.' },
+        { q: '<b>شبكة الهرم</b> هي:', o: ['الشكل المسطّح الذي نطويه فيتكوّن منه الهرم', 'ارتفاع الهرم', 'قاعدة الهرم فقط'], a: 0, why: 'مثل قطعة القماش المفرودة للخيمة.' }
+      ],
+      summary: `<b>الهرم الرباعي القائم المنتظم</b>: مجسّم له قاعدة رباعية منتظمة (مربع)، مبنيّ على أضلاعها أربعة أوجه جانبية مثلثة الشكل تلتقي في نقطة هي <b>رأس الهرم</b>.
+        <br>له ٥ أوجه، و٨ أحرف، و٥ رؤوس. <b>ارتفاع الهرم</b> من رأسه إلى مركز القاعدة، و<b>الارتفاع الجانبي</b> ارتفاع أحد المثلثات الجانبية.
+        <br><b>شبكة الهرم</b>: الشكل الهندسي المستوي الذي يمكن تشكيل الهرم منه.`
+    }),
+    LAB.quizStep({ make: makeQs }),
+    LAB.resultStep({
+      enter: () => { net = NETS.A; T = 1; labels = true; hlFn = null; draw(); },
+      summary: ['قاعدة الهرم الرباعي المنتظم مربع، وأوجهه الجانبية ٤ مثلثات متطابقة تلتقي في رأس الهرم.', 'للهرم الرباعي ٥ أوجه و٨ أحرف و٥ رؤوس.', 'شبكة الهرم شكل مستوٍ يُطوى فيتكوّن الهرم.']
+    })
+  ]
+});
+</script>
+</body>
+</html>

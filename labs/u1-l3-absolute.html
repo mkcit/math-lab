@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>القيمة المطلقة للعدد الصحيح</title>
+<link rel="stylesheet" href="../assets/lab.css">
+</head>
+<body>
+<script src="../assets/lab.js"></script>
+<script>
+const { N, S, E, ar, fmt, el, anim, snd } = LAB;
+const H = 290, LY = 222, U = 50, M = 40;
+let svg, W, R, X, kid, trails, brk, tapFn = null, pos = 0, placedAt = null;
+const KID = `<ellipse cx="0" cy="-2" rx="16" ry="4" fill="#000" opacity=".12"/>
+  <line x1="-6" y1="-20" x2="-9" y2="-2" stroke="#1e3a8a" stroke-width="6" stroke-linecap="round"/><line x1="6" y1="-20" x2="9" y2="-2" stroke="#1e3a8a" stroke-width="6" stroke-linecap="round"/>
+  <rect x="-13" y="-46" width="26" height="28" rx="9" fill="#f97316"/>
+  <rect x="9" y="-44" width="10" height="20" rx="4" fill="#0f766e"/>
+  <circle cx="0" cy="-58" r="12" fill="#fcd5b5" stroke="#9a3412" stroke-width="1.5"/>
+  <path d="M-12 -61 Q0 -76 12 -61 Q8 -68 0 -68 Q-8 -68 -12 -61z" fill="#422006"/>
+  <circle cx="-4" cy="-58" r="1.8" fill="#111"/><circle cx="4" cy="-58" r="1.8" fill="#111"/><path d="M-4 -52 Q0 -49 4 -52" stroke="#9a3412" stroke-width="1.6" fill="none"/>`;
+const PLACES = { 5: '🏫', '-5': '🥖', 3: '🌳', '-3': '🕌' };
+
+function build() {
+  R = innerWidth < 640 ? 6 : 10; W = 2 * M + 2 * R * U; X = n => M + (n + R) * U;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  let s = `<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0f2fe"/><stop offset="1" stop-color="#f8fafc"/></linearGradient>
+   <marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker></defs>
+   <rect width="${W}" height="${H}" rx="18" fill="url(#sk)"/>
+   <rect x="0" y="${LY - 8}" width="${W}" height="16" fill="#cbd5e1"/>
+   <text x="${X(-R / 2)}" y="34" text-anchor="middle" font-size="18" font-weight="700" fill="#7c3aed">⬅ غرب البيت</text>
+   <text x="${X(R / 2)}" y="34" text-anchor="middle" font-size="18" font-weight="700" fill="#ea580c">شرق البيت ➡</text>
+   <g transform="translate(${X(0)} ${LY - 12})"><rect x="-26" y="-44" width="52" height="40" fill="#fef3c7" stroke="#92400e" stroke-width="3"/><path d="M-34 -42 L0 -72 L34 -42z" fill="#dc2626"/><rect x="-8" y="-26" width="16" height="22" fill="#92400e"/></g>
+   <text x="${X(0)}" y="${LY - 92}" text-anchor="middle" font-size="16" font-weight="800" fill="#92400e">البيت</text>`;
+  for (const k in PLACES) if (Math.abs(+k) <= R) s += `<text x="${X(+k)}" y="${LY - 70}" text-anchor="middle" font-size="34">${PLACES[k]}</text>`;
+  s += `<g id="trails"></g><g id="brk"></g>
+   <line x1="${M - 28}" x2="${W - M + 28}" y1="${LY}" y2="${LY}" stroke="#334155" stroke-width="4" marker-start="url(#ar)" marker-end="url(#ar)"/>`;
+  for (let n = -R; n <= R; n++) s += `<line x1="${X(n)}" x2="${X(n)}" y1="${LY - 11}" y2="${LY + 11}" stroke="#334155" stroke-width="${n ? 3 : 5}"/>
+    <text x="${X(n)}" y="${LY + 44}" text-anchor="middle" font-size="26" font-weight="800" class="ltr" fill="${n > 0 ? '#ea580c' : n < 0 ? '#7c3aed' : '#111'}">${fmt(n)}</text>`;
+  s += `<g id="kid"><g class="pk"><g class="fl">${KID}</g></g></g>`;
+  for (let n = -R; n <= R; n++) s += `<rect class="hit" data-n="${n}" x="${X(n) - U / 2}" y="40" width="${U}" height="${H - 40}" fill="transparent"/>`;
+  svg.innerHTML = s;
+  kid = svg.querySelector('#kid'); trails = svg.querySelector('#trails'); brk = svg.querySelector('#brk');
+  svg.querySelectorAll('.hit').forEach(r => r.addEventListener('click', () => { if (!LAB.busy && tapFn) tapFn(+r.dataset.n); }));
+  setKid(Math.max(-R, Math.min(R, pos)));
+}
+function setKid(n, y = 0) { pos = n; kid.setAttribute('transform', `translate(${X(n)},${LY - 4 + y})`); }
+function face(d) { kid.querySelector('.fl').setAttribute('transform', `scale(${d},1)`); }
+function clearViz() { trails.innerHTML = ''; brk.innerHTML = ''; }
+function hudCount(c) { LAB.hud(`<span class="pill">📍 موقع سامي: ${S(pos)}</span><span class="pill">👣 عدد الخطوات إلى البيت: ${c == null ? '—' : ar(c)}</span>`); }
+function place(n) { if (Math.abs(n) > R) return false; clearViz(); setKid(n); placedAt = n; LAB.repop(kid.querySelector('.pk')); snd.pop(); hudCount(null); return true; }
+function bracket(n, y = 72) {
+  if (!n) return;
+  const c = n > 0 ? '#ea580c' : '#7c3aed', x1 = X(0), x2 = X(n);
+  brk.insertAdjacentHTML('beforeend', `<g class="fade-in"><line x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="4"/>
+    <line x1="${x1}" x2="${x1}" y1="${y - 9}" y2="${y + 9}" stroke="${c}" stroke-width="4"/><line x1="${x2}" x2="${x2}" y1="${y - 9}" y2="${y + 9}" stroke="${c}" stroke-width="4"/>
+    <text x="${(x1 + x2) / 2}" y="${y - 8}" text-anchor="middle" font-size="19" font-weight="800" fill="${c}" class="rtl">المسافة = ${ar(Math.abs(n))}</text></g>`);
+}
+/* يمشي سامي من موقعه إلى البيت خطوة خطوة ويعدّ الخطوات */
+async function walkHome() {
+  const n = placedAt; if (n == null) return null;
+  LAB.lock(true); clearViz(); setKid(n);
+  let p = n, c = 0; const d = n > 0 ? -1 : 1; face(d > 0 ? 1 : -1); hudCount(0);
+  const col = n > 0 ? '#ea580c' : '#7c3aed';
+  while (p !== 0) {
+    const nx = p + d; c++;
+    trails.insertAdjacentHTML('beforeend', `<path d="M${X(p)} ${LY - 6} Q${(X(p) + X(nx)) / 2} ${LY - 46} ${X(nx)} ${LY - 6}" stroke="${col}" stroke-width="3" fill="none" stroke-dasharray="6 5"/>
+      <circle cx="${(X(p) + X(nx)) / 2}" cy="${LY - 32}" r="11" fill="#fff" stroke="${col}" stroke-width="2"/><text x="${(X(p) + X(nx)) / 2}" y="${LY - 26}" text-anchor="middle" font-size="14" font-weight="800" fill="${col}">${ar(c)}</text>`);
+    const a = p;
+    await anim(300, q => { const x = X(a) + (X(nx) - X(a)) * q; kid.setAttribute('transform', `translate(${x},${LY - 4 - Math.sin(Math.PI * q) * 14})`); });
+    p = nx; pos = p; snd.tick(); hudCount(c);
+  }
+  setKid(0); bracket(n); snd.ok(); LAB.lock(false);
+  return c;
+}
+
+/* خطوة موجّهة: انطلاق من عدد محدد */
+function guided(k, t, place2, next) {
+  return {
+    label: `التجربة ${ar(k)}`, enter() {
+      let done = false; clearViz(); setKid(0); hudCount(null);
+      LAB.panel(`<h2>🚶 التجربة ${ar(k)}: من ${place2} إلى البيت</h2>
+        <ol class="steps"><li id="s1">اضغط على العدد ${S(t)} (${place2}) لتضع سامي هناك.</li><li id="s2">اضغط <b>«امشِ إلى البيت»</b> وعُدّ خطوات سامي.</li><li id="s3">تُسجَّل النتيجة في دفتر الملاحظات.</li></ol>
+        <div class="actions"><button class="btn go" id="walk" disabled>🚶 امشِ إلى البيت</button></div>
+        <div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn()}</div>`);
+      tapFn = n => {
+        if (done) { LAB.toast('انتهت هذه التجربة، اضغط «التالي»'); return; }
+        if (n === t) { place(n); LAB.mark('s1'); LAB.$('walk').disabled = false; LAB.fb(`سامي الآن عند ${place2} ${S(t)}. كم خطوة يحتاج ليصل إلى البيت؟`, 'info'); }
+        else { snd.bad(); LAB.fb(`هذا العدد ${S(n)}. ${place2} عند ${S(t)}: ${t > 0 ? 'شرق البيت (يمين الصفر)' : 'غرب البيت (يسار الصفر)'}.`, 'warn'); }
+      };
+      LAB.$('walk').onclick = async () => {
+        LAB.$('walk').disabled = true;
+        const c = await walkHome(); done = true; LAB.mark('s2'); LAB.mark('s3');
+        LAB.row([S(t), ar(c), t > 0 ? 'نحو الغرب ⬅' : 'نحو الشرق ➡'], 'g' + k);
+        if (next) {
+          const first = LAB.rows('g1')[0];
+          LAB.fb(`مشى سامي <b>${ar(c)}</b> خطوات. قارن بالتجربة السابقة في دفتر الملاحظات: ماذا تلاحظ؟ 🤔`, 'ok');
+        } else LAB.fb(`مشى سامي <b>${ar(c)}</b> خطوات ليعود من ${place2} إلى البيت، وكان يمشي نحو ${t > 0 ? 'الغرب' : 'الشرق'}.`, 'ok');
+        LAB.enableNext();
+      };
+      if (LAB.rows('g' + k).length) { done = true; LAB.enableNext(); }
+    }
+  };
+}
+
+function stepFree() {
+  clearViz(); setKid(0); hudCount(null); placedAt = null;
+  const ok = () => { const r = LAB.rows('f'); return r.length >= 3 && r.some(x => x.neg); };
+  LAB.panel(`<h2>🔬 التجربة ٣: جرّب بنفسك</h2>
+    <p>ضع سامي عند أي عدد، ثم اجعله يمشي إلى البيت. جرّب <b>٣ أعداد على الأقل</b>، أحدها سالب على الأقل.</p>
+    <div class="rule">💡 فكرة ذكية: جرّب عدداً ومعكوسه مثل ${S(4)} و${S(-4)}، وجرّب أيضاً ${S(0)}!</div>
+    <div class="actions"><button class="btn go" id="walk" disabled>🚶 امشِ إلى البيت</button></div>
+    <p class="muted" id="cnt"></p><div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn(null, ok())}</div>`);
+  const upd = () => { const r = LAB.rows('f'); LAB.$('cnt').textContent = `المحاولات: ${ar(Math.min(r.length, 3))} من ٣ ${r.some(x => x.neg) ? '· ✔ جرّبت عدداً سالباً' : '· ينقصك عدد سالب'}`; };
+  upd();
+  tapFn = n => { place(n); LAB.$('walk').disabled = false; LAB.fb(`سامي عند ${S(n)}. توقّع عدد الخطوات، ثم اضغط «امشِ إلى البيت».`, 'info'); };
+  LAB.$('walk').onclick = async () => {
+    LAB.$('walk').disabled = true; const n = placedAt; const c = await walkHome(); placedAt = null;
+    LAB.row([S(n), ar(c), n > 0 ? 'نحو الغرب ⬅' : n < 0 ? 'نحو الشرق ➡' : 'في البيت'], 'f' + n);
+    LAB.nb.rows[LAB.nb.rows.length - 1].neg = n < 0;
+    LAB.fb(n === 0 ? 'سامي في البيت أصلاً! عدد الخطوات = <b>٠</b>.' : `من ${S(n)} احتاج سامي <b>${ar(c)}</b> خطوات. اختر عدداً آخر!`, 'ok');
+    upd(); if (ok()) { LAB.enableNext(); snd.win(); }
+  };
+}
+
+function stepConcept() {
+  tapFn = async n => { if (!place(n)) return; const c = await walkHome(); LAB.fb(`${E({ abs: n }, '=', c)} &nbsp; لأن ${S(n)} على بُعد ${ar(c)} من الصفر.`, 'ok'); };
+  LAB.panel(`<h2>📏 لهذه المسافة اسم: القيمة المطلقة</h2>
+    <div class="def"><b>القيمة المطلقة</b> للعدد الصحيح هي <b>المسافة</b> بينه وبين الصفر على خط الأعداد، ونرمز لها بخطين عموديين: ${E({ abs: 'أ' })}</div>
+    <p>نكتب القيمة المطلقة للعدد ${S(-5)} هكذا: <span class="big">${E({ abs: -5 }, '=', 5)}</span>، ونقرؤها: «القيمة المطلقة لسالب خمسة تساوي خمسة».</p>
+    <p class="muted">👆 اضغط أيّ عدد على خط الأعداد لترى قيمته المطلقة، أو اختر من أعدادك:</p>
+    <div class="chips" id="mine">${LAB.nb.rows.map(r => r.cells[0]).filter((v, i, a) => a.indexOf(v) === i).map(h => `<button class="chip">${h}</button>`).join('')}</div>
+    <div class="rule">⭐ القيمة المطلقة <b>لا تكون سالبة أبداً</b>، لأنها مسافة.<br>⭐ العدد ومعكوسه لهما القيمة المطلقة نفسها: ${E({ abs: 10 }, '=', 10)} و ${E({ abs: -10 }, '=', 10)}</div>
+    <div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn('إلى التحدي 🏆', true)}</div>`);
+  LAB.bindChips('#mine .chip', b => { const v = -(-b.textContent.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/^(\d+)-$/, '-$1')); tapFn(v); });
+}
+
+/* التحدي */
+function makeQs() {
+  const big = LAB.shuffle([-27, 988, -1076, -45, 300, -2026]);
+  const qBig = i => { const n = big[i], d = Math.abs(n); return { q: `أوجد: <span class="big">${E({ abs: n }, '=', '؟')}</span>`, opts: LAB.shuffle([d, -d, 0]).map(v => ({ h: S(v), v })), ans: d, why: `${E({ abs: n }, '=', d)} لأن ${S(n)} على بُعد ${ar(d)} من الصفر.${n < 0 ? ' تذكّر: القيمة المطلقة لا تكون سالبة.' : ''}` }; };
+  const qWalk = () => { let n = LAB.rnd(1, R); if (Math.random() < .6) n = -n; const d = Math.abs(n); return { q: `أوجد: <span class="big">${E({ abs: n }, '=', '؟')}</span>`, opts: LAB.shuffle([d, -d, d + 1]).map(v => ({ h: S(v), v })), ans: d, show: () => place(n), after: () => walkHome(), why: `انظر: سامي يحتاج ${ar(d)} خطوات من ${S(n)} إلى البيت.` }; };
+  const qSum = () => ({ q: `أوجد: <span class="big">${E({ abs: 894 }, '+', { abs: 6 })}</span> <span class="muted">(أي ${E({ abs: 894 }, '+', 6)})</span>`, opts: [900, 888, 894].map(v => ({ h: S(v), v })), ans: 900, why: `${E({ abs: 894 }, '=', 894)}، ثم نجمع: ٨٩٤ + ٦ = ٩٠٠.` });
+  const sign = (a, b, title) => {   /* a و b قيمتان، وعرضهما نصّان */
+    return {
+      q: `ضع الإشارة المناسبة (<span class="nm">&lt;</span> أو <span class="nm">&gt;</span> أو =):<div class="big" style="margin-top:6px">${E(a.h, { box: '؟', id: 'sbox' }, b.h)}</div>`,
+      mount(box, done) {
+        const right = a.v > b.v ? '<' : a.v < b.v ? '>' : '=';
+        box.innerHTML = `<div class="chips">${['<', '>', '='].map(g => `<button class="chip big" data-g="${g}"><span class="nm">${g === '<' ? '&lt;' : g === '>' ? '&gt;' : '='}</span></button>`).join('')}</div>`;
+        LAB.bindChips('#qbox .chip', c => {
+          document.querySelectorAll('#qbox .chip').forEach(x => { x.disabled = true; if (x.dataset.g === right) x.classList.add('right'); });
+          if (c.dataset.g !== right) c.classList.add('wrong');
+          LAB.$('sbox').innerHTML = `<span class="nm">${right === '<' ? '&lt;' : right === '>' ? '&gt;' : '='}</span>`;
+          done(c.dataset.g === right, `${a.h2} و ${b.h2}${right === '=' ? '، فهما متساويان.' : '، والفتحة الواسعة للإشارة جهة العدد الأكبر.'}`);
+        });
+      }
+    };
+  };
+  const A = (n) => ({ h: { abs: n }, v: Math.abs(n), h2: E({ abs: n }, '=', Math.abs(n)) });
+  const V = (n) => ({ h: n, v: n, h2: `العدد ${S(n)}` });
+  const signs = LAB.shuffle([[A(-3), V(3)], [A(-3), V(-3)], [A(3), V(-3)], [A(-8), A(5)], [A(-6), A(6)]]).slice(0, 2).map(p => sign(p[0], p[1]));
+  const tf = LAB.pick([
+    { q: `${E({ abs: -7 }, '=', -7)}`, tf: true, ans: false, why: 'القيمة المطلقة مسافة، والمسافة لا تكون سالبة: |٧-| = ٧.' },
+    { q: `${E({ abs: 0 }, '=', 0)}`, tf: true, ans: true, why: 'الصفر على بُعد صفر من نفسه.' },
+    { q: 'يوجد عددان صحيحان مختلفان قيمتهما المطلقة ٤ هما ٤ و٤-.', tf: true, ans: true, why: 'كلاهما على بُعد ٤ من الصفر.' }
+  ]);
+  const pair = () => {
+    const k = LAB.rnd(2, R - 1);
+    return {
+      q: `اضغط على خط الأعداد على <b>العددين</b> اللذين قيمتهما المطلقة تساوي ${S(k)}`, show: () => { clearViz(); setKid(0); },
+      mount(box, done) {
+        const taps = []; box.innerHTML = '<p class="muted" id="ti">اضغط على العدد الأول…</p>';
+        tapFn = n => {
+          if (taps.includes(n) || taps.length >= 2) return; taps.push(n); snd.pop();
+          brk.insertAdjacentHTML('beforeend', `<circle cx="${X(n)}" cy="${LY}" r="15" fill="none" stroke="#0ea5e9" stroke-width="5"/>`);
+          if (taps.length === 1) { LAB.$('ti').textContent = 'والآن اضغط على العدد الثاني…'; return; }
+          tapFn = null; const ok = taps.includes(k) && taps.includes(-k);
+          brk.innerHTML = ''; bracket(k, 64); bracket(-k, 64);
+          done(ok, `العددان هما ${S(k)} و${S(-k)}، فكلاهما على بُعد ${ar(k)} من الصفر.`);
+        };
+      }
+    };
+  };
+  return [qWalk(), qBig(0), signs[0], pair(), qBig(1), tf, signs[1], qSum()];
+}
+
+LAB.start({
+  id: 'u1l3', unitClass: 'u1', unit: 'الوحدة الأولى: الأعداد الصحيحة', lesson: 'الدرس الثالث',
+  title: 'القيمة المطلقة للعدد الصحيح', realLife: 'المشي من البيت وعدّ الخطوات 🚶',
+  goals: ['أتعرّف إلى القيمة المطلقة ورمزها.', 'أجد القيمة المطلقة لعدد صحيح.'],
+  question: 'المدرسة على بُعد ٥ وحدات شرق البيت، والمخبز ٥ وحدات غربه. هل المسافة إليهما مختلفة لأن أحدهما «سالب»؟',
+  tools: ['شارع على شكل خط أعداد، البيت عند الصفر', 'سامي وعدّاد الخطوات', 'دفتر الملاحظات'],
+  notebook: ['انطلق من', 'عدد الخطوات (المسافة)', 'الاتجاه'],
+  nextExp: 'u2-l1-cartesian.html',
+  init: () => { svg = el('svg', { role: 'img', 'aria-label': 'شارع على خط الأعداد' }, LAB.$('stage')); build(); hudCount(null); },
+  reset: () => { clearViz(); setKid(0); },
+  steps: [
+    LAB.predictStep({
+      story: 'بيت سامي عند <b>الصفر</b>. المدرسة 🏫 عند العدد ٥ (شرق البيت)، والمخبز 🥖 عند العدد ٥- (غرب البيت).',
+      question: 'أيّهما أبعد عن بيت سامي: المدرسة أم المخبز؟',
+      options: ['المدرسة أبعد', 'المخبز أبعد', 'المسافة نفسها'], correct: 2,
+      enter: () => { tapFn = null; clearViz(); setKid(0); }
+    }),
+    guided(1, 5, 'المدرسة 🏫'),
+    guided(2, -5, 'المخبز 🥖', true),
+    { label: 'جرّب بنفسك', enter: stepFree },
+    LAB.concludeStep({
+      nextLabel: 'التالي ←',
+      enter: () => { tapFn = null; },
+      qs: [
+        { q: `انطلق سامي من ${S(5)} ومن ${S(-5)}. عدد الخطوات كان:`, o: ['متساوياً', 'أكثر من ٥-', 'أكثر من ٥'], a: 0, why: 'خمس خطوات في الحالتين، الذي تغيّر هو الاتجاه فقط.' },
+        { q: 'هل كان عدد الخطوات (المسافة) سالباً في أي محاولة؟', o: ['نعم', 'لا، كانت دائماً موجبة أو صفراً'], a: 1, why: 'المسافة لا تكون سالبة أبداً.' },
+        { q: 'متى كانت المسافة إلى البيت صفراً؟', o: ['عندما كان سامي عند الصفر', 'عندما كان عند عدد سالب'], a: 0, why: 'الصفر هو البيت نفسه.' }
+      ],
+      summary: 'المسافة بين العدد والصفر <b>لا تكون سالبة</b>، والعدد ومعكوسه على <b>المسافة نفسها</b> من الصفر. المسافة من الصفر إلى ١٠ = ١٠، والمسافة من الصفر إلى ١٠- = ١٠.'
+    }),
+    { label: 'القيمة المطلقة', enter: stepConcept },
+    LAB.quizStep({ make: () => makeQs().map(q => { const sh = q.show; q.show = () => { tapFn = null; clearViz(); setKid(0); if (sh) sh(); }; return q; }), leave: () => { tapFn = null; } }),
+    LAB.resultStep({
+      summary: [`القيمة المطلقة للعدد هي بُعده عن الصفر على خط الأعداد، ورمزها ${E({ abs: 'أ' })}.`, 'القيمة المطلقة لا تكون سالبة أبداً.',
+        `العدد ومعكوسه لهما القيمة المطلقة نفسها: ${E({ abs: -6 }, '=', { abs: 6 }, '=', 6)}`, `${E({ abs: 0 }, '=', 0)}`]
+    })
+  ]
+});
+addEventListener('resize', () => { if ((innerWidth < 640 ? 6 : 10) !== R && !LAB.busy) build(); });
+</script>
+</body>
+</html>

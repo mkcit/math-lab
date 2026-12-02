@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حجم متوازي المستطيلات وحجم المكعب</title>
+<link rel="stylesheet" href="../assets/lab.css">
+</head>
+<body>
+<script src="../assets/lab.js"></script>
+<script>
+const { N, S, E, ar, fmt, el, anim, snd } = LAB;
+const VW = 600, VH = 430, CO = 0.866;
+let svg, dims = { L: 4, W: 3, H: 2 }, sc, ox, oy, filled = 0, running = false, stopFlag = false;
+const LAYER = ['#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#fb923c'];
+const U3 = L => `${L} ${LAB.unit('', 0)}`;
+function geom() {
+  const { L, W, H } = dims;
+  sc = Math.min(520 / ((L + W) * CO), 360 / ((L + W) * .5 + H), 64);
+  ox = VW / 2 - (L - W) * sc * CO / 2;
+  oy = VH / 2 + 10 - ((L + W) * sc * .5 - H * sc) / 2;
+}
+const p = (i, j, k) => [ox + (i - j) * sc * CO, oy + (i + j) * sc * .5 - k * sc];
+const poly = pts => pts.map(q => q.map(v => v.toFixed(1)).join(',')).join(' ');
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; r = Math.round(r * f); g = Math.round(g * f); b = Math.round(b * f); return `rgb(${Math.min(255, r)},${Math.min(255, g)},${Math.min(255, b)})`; }
+function cube(i, j, k) {
+  const c = LAYER[k % LAYER.length];
+  return `<g class="cb"><polygon points="${poly([p(i, j, k + 1), p(i + 1, j, k + 1), p(i + 1, j + 1, k + 1), p(i, j + 1, k + 1)])}" fill="${shade(c, 1.12)}" stroke="#0f172a" stroke-width="1.2"/>
+    <polygon points="${poly([p(i + 1, j, k), p(i + 1, j + 1, k), p(i + 1, j + 1, k + 1), p(i + 1, j, k + 1)])}" fill="${shade(c, .82)}" stroke="#0f172a" stroke-width="1.2"/>
+    <polygon points="${poly([p(i, j + 1, k), p(i + 1, j + 1, k), p(i + 1, j + 1, k + 1), p(i, j + 1, k + 1)])}" fill="${shade(c, .65)}" stroke="#0f172a" stroke-width="1.2"/></g>`;
+}
+function order() { const a = []; for (let k = 0; k < dims.H; k++) for (let i = 0; i < dims.L; i++) for (let j = 0; j < dims.W; j++) a.push([i, j, k]); return a; }
+/* الترتيب الصحيح للرسم (الأبعد أولاً) */
+const drawOrder = list => list.slice().sort((a, b) => a[2] - b[2] || (a[0] + a[1]) - (b[0] + b[1]) || a[0] - b[0]);
+function draw(n = filled) {
+  geom(); const { L, W, H } = dims;
+  const list = order().slice(0, n);
+  let s = `<rect width="${VW}" height="${VH}" rx="18" fill="#f1f5f9"/>
+   <polygon points="${poly([p(0, 0, 0), p(L, 0, 0), p(L, W, 0), p(0, W, 0)])}" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/>`;
+  for (let i = 1; i < L; i++) s += `<line x1="${p(i, 0, 0)[0]}" y1="${p(i, 0, 0)[1]}" x2="${p(i, W, 0)[0]}" y2="${p(i, W, 0)[1]}" stroke="#94a3b8"/>`;
+  for (let j = 1; j < W; j++) s += `<line x1="${p(0, j, 0)[0]}" y1="${p(0, j, 0)[1]}" x2="${p(L, j, 0)[0]}" y2="${p(L, j, 0)[1]}" stroke="#94a3b8"/>`;
+  /* الجدران الخلفية للخزان */
+  s += `<polygon points="${poly([p(0, 0, 0), p(L, 0, 0), p(L, 0, H), p(0, 0, H)])}" fill="#e0f2fe" opacity=".5" stroke="#0369a1" stroke-dasharray="5 4"/>
+   <polygon points="${poly([p(0, 0, 0), p(0, W, 0), p(0, W, H), p(0, 0, H)])}" fill="#e0f2fe" opacity=".5" stroke="#0369a1" stroke-dasharray="5 4"/>`;
+  s += drawOrder(list).map(c => cube(...c)).join('');
+  /* الحواف الأمامية الزجاجية */
+  const fe = [[p(L, 0, 0), p(L, 0, H)], [p(L, W, 0), p(L, W, H)], [p(0, W, 0), p(0, W, H)], [p(0, 0, H), p(L, 0, H)], [p(L, 0, H), p(L, W, H)], [p(L, W, H), p(0, W, H)], [p(0, W, H), p(0, 0, H)], [p(L, 0, 0), p(L, W, 0)], [p(L, W, 0), p(0, W, 0)]];
+  s += fe.map(([a, b]) => `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#0369a1" stroke-width="2.5"/>`).join('');
+  const lab = (a, b, t, dx, dy, c) => { const m = [(a[0] + b[0]) / 2 + dx, (a[1] + b[1]) / 2 + dy]; return `<text x="${m[0]}" y="${m[1]}" text-anchor="middle" font-size="18" font-weight="800" fill="${c}" stroke="#fff" stroke-width="4" paint-order="stroke">${t}</text>`; };
+  s += lab(p(0, W, 0), p(L, W, 0), `الطول ${ar(L)}`, 0, 34, '#b91c1c') + lab(p(L, 0, 0), p(L, W, 0), `العرض ${ar(W)}`, 22, 32, '#1d4ed8') + lab(p(L, 0, 0), p(L, 0, H), `الارتفاع ${ar(H)}`, 52, 0, '#15803d');
+  svg.innerHTML = s;
+  hud(n);
+}
+function hud(n) {
+  const per = dims.L * dims.W, lay = Math.ceil(n / per);
+  LAB.hud(`<span class="pill">🧊 المكعبات: ${ar(n)}</span><span class="pill">🧱 مكعبات الطبقة الواحدة: ${n ? ar(per) : '—'}</span><span class="pill">📚 الطبقات: ${n ? ar(lay) : '—'} من ${ar(dims.H)}</span>`);
+}
+async function fill(pauseLayer) {
+  if (running) return; running = true; LAB.lock(true);
+  const total = dims.L * dims.W * dims.H, per = dims.L * dims.W, dt = Math.max(25, Math.min(160, 2600 / total));
+  for (let n = 1; n <= total; n++) {
+    filled = n; draw(n);
+    if (n % per === 0) { snd.pop(); if (pauseLayer && n === per) { await LAB.sleep(1100); } }
+    else if (n % 2) snd.tick();
+    await LAB.sleep(dt);
+  }
+  running = false; LAB.lock(false); snd.ok();
+  return total;
+}
+function setDims(L, W, H) { dims = { L, W, H }; filled = 0; draw(0); }
+function rowFor() { const { L, W, H } = dims; return [ar(L), ar(W), ar(H), ar(L * W), ar(H), `<b>${ar(L * W * H)}</b>`]; }
+
+function stepFirst() {
+  setDims(4, 3, 2);
+  LAB.panel(`<h2>🚰 التجربة ١: املأ الخزان</h2>
+    <p>خزان ماء على شكل <b>متوازي مستطيلات</b>: طوله ٤، وعرضه ٣، وارتفاعه ٢ (بالمتر). نملؤه بمكعبات، كل مكعب حجمه <b>١ م<sup>٣</sup></b> (متر مكعب).</p>
+    <div class="actions"><button class="btn go" id="go">🧊 ابدأ الملء</button></div>
+    <div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn(null, LAB.rows('a').length > 0)}</div>`);
+  LAB.$('go').onclick = async () => {
+    LAB.fb('راقب الطبقة الأولى (أرضية الخزان) ⏳', 'info');
+    const t = await fill(true);
+    LAB.row(rowFor(), 'a1');
+    LAB.fb(`امتلأ الخزان بـ <b>${ar(t)}</b> مكعباً. الطبقة الواحدة فيها ٤ × ٣ = ١٢ مكعباً (وهي مساحة القاعدة)، وعندنا طبقتان: ١٢ × ٢ = ٢٤.`, 'ok');
+    LAB.enableNext();
+  };
+}
+function stepDesign() {
+  setDims(3, 2, 2);
+  LAB.panel(`<h2>🛠️ التجربة ٢: صمّم خزانك</h2><p>غيّر الأبعاد، ثم املأ الخزان وسجّل النتيجة. جرّب <b>٣ خزانات مختلفة</b> على الأقل، ثم ابحث عن نمط في دفتر الملاحظات.</p>
+    <div class="ctrl"><label>الطول <input type="range" id="sL" min="1" max="6" value="3"><b id="vL"></b></label>
+      <label>العرض <input type="range" id="sW" min="1" max="5" value="2"><b id="vW"></b></label>
+      <label>الارتفاع <input type="range" id="sH" min="1" max="5" value="2"><b id="vH"></b></label></div>
+    <div class="actions"><button class="btn go" id="go">🧊 املأ</button></div>
+    <p class="muted" id="cnt"></p><div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn()}</div>`);
+  const rd = () => { ['L', 'W', 'H'].forEach(k => LAB.$('v' + k).textContent = ar(LAB.$('s' + k).value)); setDims(+LAB.$('sL').value, +LAB.$('sW').value, +LAB.$('sH').value); };
+  ['L', 'W', 'H'].forEach(k => LAB.$('s' + k).oninput = rd); rd();
+  const upd = () => { const n = LAB.rows('b').length; LAB.$('cnt').textContent = `الخزانات المسجّلة: ${ar(Math.min(n, 3))} من ٣`; if (n >= 3) LAB.enableNext(); };
+  upd();
+  LAB.$('go').onclick = async () => {
+    document.querySelectorAll('input[type=range]').forEach(x => x.disabled = true);
+    const t = await fill(false);
+    document.querySelectorAll('input[type=range]').forEach(x => x.disabled = false);
+    const { L, W, H } = dims; LAB.row(rowFor(), `b${L}x${W}x${H}`);
+    LAB.fb(`${ar(t)} مكعباً. هل تستطيع أن تحصل على العدد نفسه من الطول والعرض والارتفاع دون عدّ؟ 🤔`, 'ok'); upd();
+  };
+}
+function stepCube() {
+  setDims(3, 3, 3);
+  LAB.panel(`<h2>🎲 التجربة ٣: الخزان المكعب</h2><p>المكعب حالة خاصة من متوازي المستطيلات: <b>كل أحرفه متساوية</b>. غيّر طول الحرف واملأ المكعب. جرّب مرتين على الأقل.</p>
+    <div class="ctrl"><label>طول الحرف <input type="range" id="sE" min="1" max="5" value="3"><b id="vE"></b></label></div>
+    <div class="actions"><button class="btn go" id="go">🧊 املأ المكعب</button></div>
+    <div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn()}</div>`);
+  const rd = () => { const e = +LAB.$('sE').value; LAB.$('vE').textContent = ar(e); setDims(e, e, e); };
+  LAB.$('sE').oninput = rd; rd();
+  if (LAB.rows('c').length >= 2) LAB.enableNext();
+  LAB.$('go').onclick = async () => {
+    LAB.$('sE').disabled = true; const t = await fill(false); LAB.$('sE').disabled = false;
+    const e = dims.L; LAB.row(rowFor(), 'c' + e);
+    LAB.fb(`مكعب طول حرفه ${ar(e)}: حجمه ${E(e, '×', e, '×', e, '=', t)} = ${E({ pow: [e, 3] })}`, 'ok');
+    if (LAB.rows('c').length >= 2) LAB.enableNext();
+  };
+}
+
+function makeQs() {
+  const show = (L, W, H) => () => { dims = { L, W, H }; filled = L * W * H; draw(filled); };
+  const v = (a, b, c) => a * b * c;
+  return [
+    { q: 'خزان ماء على شكل متوازي مستطيلات طوله ١٢ م، وعرضه ٥ م، وارتفاعه ٢ م. ما حجمه؟', show: show(6, 5, 2), opts: [120, 19, 60, 240].map(x => ({ h: `${ar(x)} م<sup>٣</sup>`, v: x })), ans: 120, why: `الحجم = ${E(12, '×', 5, '×', 2, '=', 120)} م<sup>٣</sup> (الرسم مصغّر).` },
+    { q: 'خزان مكعب الشكل طول حرفه ٤ م. كم متراً مكعباً من الماء يتسع؟', show: show(4, 4, 4), opts: [64, 16, 12, 48].map(x => ({ h: `${ar(x)} م<sup>٣</sup>`, v: x })), ans: 64, why: `حجم المكعب = ${E({ pow: [4, 3] }, '=', 4, '×', 4, '×', 4, '=', 64)}` },
+    (() => { const L = LAB.rnd(2, 5), W = LAB.rnd(2, 4), H = LAB.rnd(1, 3); return { q: `كم مكعباً يملأ هذا الصندوق تماماً؟ (الطول ${ar(L)}، العرض ${ar(W)}، الارتفاع ${ar(H)})`, show: show(L, W, H), opts: LAB.shuffle([v(L, W, H), L * W, L + W + H, v(L, W, H) + L]).filter((x, i, a) => a.indexOf(x) === i).map(x => ({ h: ar(x), v: x })), ans: v(L, W, H), why: `طبقة فيها ${E(L, '×', W, '=', L * W)} مكعباً، وعدد الطبقات ${ar(H)}: ${E(L * W, '×', H, '=', v(L, W, H))}` }; })(),
+    { q: 'متوازي مستطيلات قاعدته مربعة طول ضلعها ٦ سم، وارتفاعه ٥ سم. ما حجمه؟', show: show(6, 6, 5), opts: [180, 36, 150, 66].map(x => ({ h: `${ar(x)} سم<sup>٣</sup>`, v: x })), ans: 180, why: `مساحة القاعدة = ${E(6, '×', 6, '=', 36)}، والحجم = ${E(36, '×', 5, '=', 180)} سم<sup>٣</sup>.` },
+    { q: 'علبة حليب على شكل متوازي مستطيلات قاعدتها مربعة طول ضلعها ٥ سم وارتفاعها ١٢ سم. ما سعتها من الحليب؟', show: show(5, 5, 6), opts: [300, 60, 120, 600].map(x => ({ h: `${ar(x)} سم<sup>٣</sup>`, v: x })), ans: 300, why: `مساحة القاعدة = ${E(5, '×', 5, '=', 25)}، والسعة = ${E(25, '×', 12, '=', 300)} سم<sup>٣</sup> (الرسم مصغّر).` },
+    { q: 'حجم متوازي المستطيلات يساوي:', opts: [{ h: 'مساحة القاعدة × الارتفاع', v: 1 }, { h: 'الطول + العرض + الارتفاع', v: 2 }, { h: 'الطول × العرض فقط', v: 3 }], ans: 1, why: 'أي الطول × العرض × الارتفاع.' },
+    (() => { const e = LAB.rnd(2, 5); return { q: `مكعب طول حرفه ${ar(e)} سم. ما حجمه؟`, show: show(e, e, e), opts: LAB.shuffle([e ** 3, e * e, 3 * e, e ** 3 + e]).filter((x, i, a) => a.indexOf(x) === i).map(x => ({ h: `${ar(x)} سم<sup>٣</sup>`, v: x })), ans: e ** 3, why: `${E({ pow: [e, 3] }, '=', e ** 3)}` }; })(),
+    { q: 'إذا ضاعفنا ارتفاع الخزان مع بقاء الطول والعرض كما هما، فإن حجمه:', show: show(4, 3, 4), opts: [{ h: 'يتضاعف', v: 1 }, { h: 'يبقى كما هو', v: 2 }, { h: 'يصبح ٤ أمثاله', v: 3 }], ans: 1, why: 'عدد الطبقات يتضاعف، وكل طبقة فيها العدد نفسه من المكعبات.' }
+  ];
+}
+
+LAB.start({
+  id: 'u2l3', unitClass: 'u2', unit: 'وحدة الهندسة والقياس', lesson: 'الدرس الثالث',
+  title: 'حجم متوازي المستطيلات وحجم المكعب', realLife: 'ملء خزان الماء بالمكعبات 🚰',
+  goals: ['أحسب حجم متوازي مستطيلات عُلمت أبعاده.', 'أحسب حجم مكعب عُلم طول حرفه.'],
+  question: 'كم متراً مكعباً من الماء يتسع خزان البيت؟ وهل نحتاج إلى عدّ المكعبات واحداً واحداً؟',
+  tools: ['خزان زجاجي على شكل متوازي مستطيلات', 'مكعبات حجم كلٍّ منها وحدة مكعبة', 'منزلقات لتغيير الطول والعرض والارتفاع'],
+  notebook: ['الطول', 'العرض', 'الارتفاع', 'مكعبات الطبقة', 'الطبقات', 'الحجم'],
+  nextExp: 'u2-l4-pyramid.html',
+  init: () => { svg = el('svg', { viewBox: `0 0 ${VW} ${VH}`, role: 'img', 'aria-label': 'خزان ومكعبات' }, LAB.$('stage')); svg.style.maxWidth = '680px'; svg.style.margin = '0 auto'; setDims(4, 3, 2); },
+  reset: () => setDims(4, 3, 2),
+  steps: [
+    LAB.predictStep({
+      story: 'خزان ماء طوله ٤ م وعرضه ٣ م وارتفاعه ٢ م. سنملؤه بمكعبات، حجم كل مكعب ١ م<sup>٣</sup>.',
+      question: 'كم مكعباً نحتاج لنملأ الخزان تماماً؟',
+      options: [ar(9), ar(12), ar(24), ar(48)], correct: 2,
+      enter: () => setDims(4, 3, 2)
+    }),
+    { label: 'املأ الخزان', enter: stepFirst },
+    { label: 'صمّم خزانك', enter: stepDesign },
+    { label: 'الخزان المكعب', enter: stepCube },
+    LAB.concludeStep({
+      qs: [
+        { q: 'عدد المكعبات في <b>الطبقة الواحدة</b> يساوي:', o: ['الطول × العرض (مساحة القاعدة)', 'الطول + العرض', 'الارتفاع'], a: 0, why: 'الطبقة الأولى تغطّي أرضية الخزان.' },
+        { q: 'عدد الطبقات يساوي:', o: ['الارتفاع', 'العرض', 'الطول'], a: 0, why: 'كل وحدة ارتفاع طبقة جديدة.' },
+        { q: 'إذن حجم متوازي المستطيلات =', o: ['الطول × العرض × الارتفاع', 'الطول + العرض + الارتفاع', '(الطول × العرض) + الارتفاع'], a: 0, why: 'أي مساحة القاعدة × الارتفاع.' },
+        { q: 'حجم المكعب الذي طول حرفه ٤ يساوي:', o: [E({ pow: [4, 3] }, '=', 64), E(4, '×', 3, '=', 12), E({ pow: [4, 2] }, '=', 16)], a: 0, why: 'كل أحرف المكعب متساوية: ٤ × ٤ × ٤.' }
+      ],
+      summary: `حجم متوازي المستطيلات = مساحة القاعدة × الارتفاع = (الطول × العرض) × الارتفاع.
+        <br>حجم المكعب = طول الحرف × طول الحرف × طول الحرف = ${E({ pow: ['(طول الحرف)', 3] })}
+        <br>وحدة الحجم: الوحدة المكعبة، مثل سم<sup>٣</sup> و م<sup>٣</sup>.`
+    }),
+    LAB.quizStep({ make: makeQs }),
+    LAB.resultStep({
+      enter: () => setDims(4, 3, 2),
+      summary: ['حجم متوازي المستطيلات = الطول × العرض × الارتفاع = مساحة القاعدة × الارتفاع.', `حجم المكعب = ${E({ pow: ['(طول الحرف)', 3] })}`, 'الحجم يُقاس بوحدات مكعبة (سم³، م³).']
+    })
+  ]
+});
+</script>
+</body>
+</html>

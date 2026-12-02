@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>المساحة الجانبية والكلية للهرم الرباعي</title>
+<link rel="stylesheet" href="../assets/lab.css">
+</head>
+<body>
+<script src="../assets/lab.js"></script>
+<script>
+const { N, S, E, ar, fmt, el, anim, snd } = LAB;
+const VW = 600, VH = 560, CX = 300, CY = 280;
+const TC = ['#fb923c', '#f472b6', '#60a5fa', '#34d399'];
+let svg, b = 6, l = 4, cut = new Set(), baseCut = false, tapFn = null, unit = 'م';
+const half = '½';
+const H = () => `<span class="fr" style="font-size:.8em"><span>١</span><span>٢</span></span>`;
+function geo() {
+  const k = Math.min(470 / (b + 2 * l), 70), hb = b * k / 2, hl = l * k;
+  const sq = [[CX - hb, CY - hb], [CX + hb, CY - hb], [CX + hb, CY + hb], [CX - hb, CY + hb]];
+  const tris = [
+    [sq[0], sq[1], [CX, CY - hb - hl]], [sq[1], sq[2], [CX + hb + hl, CY]],
+    [sq[2], sq[3], [CX, CY + hb + hl]], [sq[3], sq[0], [CX - hb - hl, CY]]
+  ];
+  return { k, hb, hl, sq, tris };
+}
+const pp = a => a.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ');
+function draw(rectFor = -1) {
+  const g = geo();
+  let s = `<defs><pattern id="cloth" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#fff7ed"/><line x1="0" y1="0" x2="0" y2="10" stroke="#fdba74" stroke-width="4"/></pattern></defs>
+    <rect width="${VW}" height="${VH}" rx="18" fill="#f8fafc"/>`;
+  g.tris.forEach((t, i) => {
+    const c = cut.has(i);
+    s += `<polygon class="hit" data-t="${i}" points="${pp(t)}" fill="${c ? TC[i] : 'url(#cloth)'}" fill-opacity="${c ? .85 : 1}" stroke="#7c2d12" stroke-width="2.5" stroke-dasharray="${c ? '' : '8 5'}"/>`;
+    const m = [(t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][1] + t[1][1] + t[2][1]) / 3];
+    s += `<text x="${m[0]}" y="${m[1] + 6}" text-anchor="middle" font-size="${c ? 20 : 17}" font-weight="800" fill="${c ? '#fff' : '#9a3412'}" stroke="${c ? '#00000055' : 'none'}" stroke-width="3" paint-order="stroke" pointer-events="none">${c ? ar(b * l / 2) + ' ' + unit + '²' : '✂️ اقطع'}</text>`;
+  });
+  s += `<polygon class="hit" data-t="base" points="${pp(g.sq)}" fill="${baseCut ? '#fde68a' : '#fefce8'}" stroke="#92400e" stroke-width="3" ${baseCut ? '' : 'stroke-dasharray="8 5"'}/>
+    <text x="${CX}" y="${CY + 7}" text-anchor="middle" font-size="18" font-weight="800" fill="#92400e" pointer-events="none">${baseCut ? 'الأرضية ' + ar(b * b) + ' ' + unit + '²' : '🟨 الأرضية'}</text>`;
+  /* أبعاد */
+  s += `<text x="${CX}" y="${CY - g.hb + 22}" text-anchor="middle" font-size="16" font-weight="800" fill="#b91c1c" pointer-events="none">${ar(b)} ${unit}</text>
+    <line x1="${CX + 8}" y1="${CY - g.hb}" x2="${CX + 8}" y2="${CY - g.hb - g.hl}" stroke="#7c3aed" stroke-width="3" stroke-dasharray="5 4" pointer-events="none"/>
+    <text x="${CX + 30}" y="${CY - g.hb - g.hl + 34}" font-size="15" font-weight="800" fill="#7c3aed" pointer-events="none" text-anchor="middle">${ar(l)} ${unit}</text>`;
+  if (rectFor >= 0) {
+    const t = g.tris[rectFor], [a, c2, ap] = t;
+    /* مستطيل يحيط بالمثلث: القاعدة × الارتفاع الجانبي */
+    const dx = ap[0] - (a[0] + c2[0]) / 2, dy = ap[1] - (a[1] + c2[1]) / 2;
+    const r = [a, c2, [c2[0] + dx, c2[1] + dy], [a[0] + dx, a[1] + dy]];
+    s += `<polygon class="fade-in" points="${pp(r)}" fill="#fde047" fill-opacity=".25" stroke="#ca8a04" stroke-width="3" stroke-dasharray="7 5" pointer-events="none"/>`;
+  }
+  svg.innerHTML = s;
+  svg.querySelectorAll('.hit').forEach(h => h.addEventListener('click', () => { if (!LAB.busy && tapFn) tapFn(h.dataset.t); }));
+  hud();
+}
+function lat() { return cut.size * b * l / 2; }
+function hud() {
+  LAB.hud(`<span class="pill">🔺 مساحة المثلث الواحد: ${E(half, '×', b, '×', l, '=', b * l / 2)}</span><span class="pill">🧵 قماش الجوانب: ${ar(lat())} ${unit}²</span>${baseCut ? `<span class="pill">🟨 الأرضية: ${ar(b * b)} ${unit}²</span>` : ''}`);
+}
+
+function stepSides() {
+  b = 6; l = 4; unit = 'م'; cut = new Set(); baseCut = false; draw();
+  LAB.panel(`<h2>✂️ التجربة ١: قصّ قماش جوانب الخيمة</h2>
+    <p>هذه شبكة الخيمة مفرودة: أرضيتها مربعة ضلعها <b>٦ م</b>، والارتفاع الجانبي لكل مثلث <b>٤ م</b>. اضغط على كل مثلث لتقصّه من القماش وتعرف مساحته.</p>
+    <div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn()}</div>`);
+  tapFn = async t => {
+    if (t === 'base') { LAB.toast('الأرضية في الخطوة التالية. اقطع الجوانب الأربعة أولاً ✂️'); return; }
+    const i = +t; if (cut.has(i)) return;
+    LAB.lock(true);
+    draw(i); LAB.fb(`المثلث داخل مستطيل أبعاده ${E(b, '×', l, '=', b * l)} ${unit}². والمثلث يشغل <b>نصف</b> المستطيل تماماً…`, 'info');
+    await LAB.sleep(1300);
+    cut.add(i); draw(); snd.ok(); LAB.lock(false);
+    LAB.row([`الوجه الجانبي ${ar(cut.size)}`, E(half, '×', b, '×', l), `${ar(b * l / 2)} ${unit}²`], 's' + i);
+    LAB.fb(`مساحة المثلث = ${H()} × القاعدة × الارتفاع الجانبي = ${E(half, '×', b, '×', l, '=', b * l / 2)} ${unit}².`, 'ok');
+    if (cut.size === 4) {
+      LAB.row(['<b>المساحة الجانبية</b>', E(4, '×', b * l / 2), `<b>${ar(lat())} ${unit}²</b>`], 'sL');
+      LAB.fb(`🎉 قصصت الجوانب الأربعة: ${E(4, '×', b * l / 2, '=', lat())} ${unit}². هذه هي <b>المساحة الجانبية</b> للهرم.`, 'ok'); LAB.enableNext();
+    }
+  };
+}
+function stepBase() {
+  b = 6; l = 4; unit = 'م'; cut = new Set([0, 1, 2, 3]); baseCut = false; draw();
+  LAB.panel(`<h2>🟨 التجربة ٢: أرضية الخيمة</h2><p>الخيمة تحتاج أيضاً إلى أرضية مربعة. اضغط على المربع لتقصّه.</p>
+    <div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn(null, baseCut)}</div>`);
+  tapFn = t => {
+    if (t !== 'base' || baseCut) return; baseCut = true; draw(); snd.ok();
+    LAB.row(['الأرضية (القاعدة)', E(b, '×', b), `${ar(b * b)} ${unit}²`], 'b1');
+    LAB.row(['<b>المساحة الكلية</b>', E(lat(), '+', b * b), `<b>${ar(lat() + b * b)} ${unit}²</b>`], 'bT');
+    LAB.fb(`مساحة الأرضية = ${E(b, '×', b, '=', b * b)} ${unit}². كل القماش = المساحة الجانبية + مساحة القاعدة = ${E(lat(), '+', b * b, '=', lat() + b * b)} ${unit}². هذه هي <b>المساحة الكلية</b>.`, 'ok');
+    LAB.enableNext();
+  };
+}
+function stepDesign() {
+  b = 4; l = 6; unit = 'سم'; cut = new Set([0, 1, 2, 3]); baseCut = true; draw(); tapFn = null;
+  LAB.panel(`<h2>🛠️ التجربة ٣: صمّم هرمك</h2><p>غيّر طول ضلع القاعدة والارتفاع الجانبي، وراقب المساحات. سجّل <b>تصميمين</b> على الأقل.</p>
+    <div class="ctrl"><label>ضلع القاعدة <input type="range" id="sb" min="2" max="8" value="4"><b id="vb"></b></label>
+      <label>الارتفاع الجانبي <input type="range" id="sl" min="2" max="9" value="6"><b id="vl"></b></label></div>
+    <div id="calc" class="rule"></div>
+    <div class="actions"><button class="btn go" id="rec">📝 سجّل التصميم</button></div><div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn(null, LAB.rows('d').length >= 2)}</div>`);
+  const rd = () => {
+    b = +LAB.$('sb').value; l = +LAB.$('sl').value; LAB.$('vb').textContent = ar(b); LAB.$('vl').textContent = ar(l); draw();
+    const ok = l > b / 2;
+    LAB.$('calc').innerHTML = ok ? `مساحة المثلث = ${E(half, '×', b, '×', l, '=', b * l / 2)}<br>المساحة الجانبية = ${E(4, '×', b * l / 2, '=', 2 * b * l)} سم²<br>مساحة القاعدة = ${E(b, '×', b, '=', b * b)} سم²<br><b>المساحة الكلية = ${E(2 * b * l, '+', b * b, '=', 2 * b * l + b * b)} سم²</b>`
+      : '⚠️ الارتفاع الجانبي قصير جداً: لن تلتقي المثلثات في رأس واحد! يجب أن يكون أكبر من نصف ضلع القاعدة.';
+    LAB.$('rec').disabled = !ok;
+  };
+  ['sb', 'sl'].forEach(id => LAB.$(id).oninput = rd); rd();
+  LAB.$('rec').onclick = () => {
+    LAB.row([`قاعدة ${ar(b)}، ارتفاع جانبي ${ar(l)}`, `جانبية ${ar(2 * b * l)} + قاعدة ${ar(b * b)}`, `<b>${ar(2 * b * l + b * b)} سم²</b>`], `d${b}-${l}`); snd.ok();
+    LAB.fb('سُجّل التصميم ✅', 'ok'); if (LAB.rows('d').length >= 2) LAB.enableNext();
+  };
+}
+
+function makeQs() {
+  const set = (bb, ll, u = 'سم') => () => { b = bb; l = ll; unit = u; cut = new Set([0, 1, 2, 3]); baseCut = true; draw(); };
+  const r1 = (() => { const bb = LAB.rnd(3, 8), ll = LAB.rnd(Math.ceil(bb / 2) + 1, 9); const v = 2 * bb * ll; return { q: `هرم رباعي منتظم طول ضلع قاعدته ${ar(bb)} سم، وارتفاعه الجانبي ${ar(ll)} سم. ما مساحته <b>الجانبية</b>؟`, show: set(bb, ll), opts: LAB.shuffle([v, bb * ll, v + bb * bb, 4 * bb * ll]).filter((x, i, a) => a.indexOf(x) === i).map(x => ({ h: ar(x) + ' سم²', v: x })), ans: v, why: `${E(4, '×', half, '×', bb, '×', ll, '=', v)} سم².` }; })();
+  const r2 = (() => { const bb = LAB.rnd(3, 7), ll = LAB.rnd(Math.ceil(bb / 2) + 1, 9); const v = 2 * bb * ll + bb * bb; return { q: `هرم رباعي منتظم طول ضلع قاعدته ${ar(bb)} سم، وارتفاعه الجانبي ${ar(ll)} سم. ما مساحته <b>الكلية</b>؟`, show: set(bb, ll), opts: LAB.shuffle([v, 2 * bb * ll, v + bb * bb, bb * ll + bb * bb]).filter((x, i, a) => a.indexOf(x) === i).map(x => ({ h: ar(x) + ' سم²', v: x })), ans: v, why: `الجانبية ${ar(2 * bb * ll)} + القاعدة ${ar(bb * bb)} = ${ar(v)} سم².` }; })();
+  return [
+    { q: 'شبكة هرم رباعي منتظم: ضلع القاعدة ٤ سم والارتفاع الجانبي ٦ سم. ما مساحة <b>المثلث الواحد</b>؟', show: set(4, 6), opts: [12, 24, 10, 48].map(x => ({ h: ar(x) + ' سم²', v: x })), ans: 12, why: `${E(half, '×', 4, '×', 6, '=', 12)} سم².` },
+    { q: 'وللشبكة نفسها (القاعدة ٤ سم، الارتفاع الجانبي ٦ سم): ما المساحة <b>الكلية</b>؟', show: set(4, 6), opts: [64, 48, 16, 112].map(x => ({ h: ar(x) + ' سم²', v: x })), ans: 64, why: `الجانبية ${E(4, '×', 12, '=', 48)} + القاعدة ${E(4, '×', 4, '=', 16)} = ٦٤ سم².` },
+    r1,
+    { q: 'المساحة الجانبية للهرم الرباعي المنتظم تساوي:', opts: [{ h: '٤ × مساحة أحد المثلثات الجانبية', v: 1 }, { h: 'مساحة القاعدة × الارتفاع', v: 2 }, { h: 'مساحة المثلث + مساحة القاعدة', v: 3 }], ans: 1, why: 'الأوجه الجانبية أربعة مثلثات متطابقة.' },
+    r2,
+    { q: 'خيمة هرمية قاعدتها مربعة ضلعها ٦ م، وارتفاعها الجانبي ٤ م. كم متراً مربعاً من القماش لجوانبها فقط؟', show: set(6, 4, 'م'), opts: [48, 84, 24, 96].map(x => ({ h: ar(x) + ' م²', v: x })), ans: 48, why: `${E(4, '×', half, '×', 6, '×', 4, '=', 48)} م².` },
+    { q: 'المساحة الكلية للهرم = المساحة الجانبية + ............', opts: [{ h: 'مساحة القاعدة', v: 1 }, { h: 'ارتفاع الهرم', v: 2 }, { h: 'مساحة مثلث واحد', v: 3 }], ans: 1, why: 'نضيف القاعدة المربعة إلى الأوجه الأربعة.' },
+    { q: `في حساب مساحة المثلث الجانبي نستخدم:`, opts: [{ h: 'الارتفاع الجانبي (ارتفاع المثلث)', v: 1 }, { h: 'ارتفاع الهرم (من الرأس إلى مركز القاعدة)', v: 2 }], ans: 1, why: 'ارتفاع المثلث هو الارتفاع الجانبي، وهو أطول من ارتفاع الهرم.' }
+  ];
+}
+
+LAB.start({
+  id: 'u2l5', unitClass: 'u2', unit: 'وحدة الهندسة والقياس', lesson: 'الدرس الخامس',
+  title: 'المساحة الجانبية والكلية للهرم الرباعي', realLife: 'قصّ قماش الخيمة ✂️⛺',
+  goals: ['أحسب المساحة الجانبية للهرم الرباعي القائم المنتظم.', 'أحسب المساحة الكلية للهرم الرباعي القائم المنتظم.'],
+  question: 'كم متراً مربعاً من القماش نحتاج لنصنع خيمة على شكل هرم رباعي؟',
+  tools: ['شبكة الخيمة مفرودة على القماش', 'مقصّ افتراضي', 'منزلقات لتغيير الأبعاد'],
+  notebook: ['القطعة', 'الحساب', 'المساحة'],
+  nextExp: 'u2-l6-pyramid-volume.html',
+  init: () => { svg = el('svg', { viewBox: `0 0 ${VW} ${VH}`, role: 'img', 'aria-label': 'شبكة خيمة هرمية' }, LAB.$('stage')); svg.style.maxWidth = '560px'; svg.style.margin = '0 auto'; draw(); },
+  reset: () => { b = 6; l = 4; unit = 'م'; cut = new Set(); baseCut = false; draw(); },
+  steps: [
+    LAB.predictStep({
+      story: 'خيمة على شكل هرم رباعي: أرضيتها مربعة ضلعها <b>٦ م</b>، وكل جانب من جوانبها الأربعة مثلث ارتفاعه (الارتفاع الجانبي) <b>٤ م</b>.',
+      question: 'كم متراً مربعاً من القماش نحتاج للجوانب الأربعة فقط (دون الأرضية)؟',
+      options: [`${ar(24)} م²`, `${ar(48)} م²`, `${ar(96)} م²`, `${ar(84)} م²`], correct: 1,
+      enter: () => { tapFn = null; b = 6; l = 4; unit = 'م'; cut = new Set(); baseCut = false; draw(); }
+    }),
+    { label: 'قماش الجوانب', enter: stepSides },
+    { label: 'الأرضية', enter: stepBase },
+    { label: 'صمّم هرمك', enter: stepDesign },
+    LAB.concludeStep({
+      enter: () => { tapFn = null; },
+      qs: [
+        { q: 'مساحة المثلث الجانبي الواحد =', o: ['½ × ضلع القاعدة × الارتفاع الجانبي', 'ضلع القاعدة × الارتفاع الجانبي', 'ضلع القاعدة × ضلع القاعدة'], a: 0, why: 'المثلث نصف المستطيل المحيط به.' },
+        { q: 'المساحة الجانبية =', o: ['٤ × مساحة أحد المثلثات الجانبية', 'مساحة مثلث واحد', '٤ × مساحة القاعدة'], a: 0, why: 'الأوجه الجانبية أربعة مثلثات متطابقة.' },
+        { q: 'المساحة الكلية =', o: ['المساحة الجانبية + مساحة القاعدة', 'المساحة الجانبية × ٢', 'مساحة القاعدة فقط'], a: 0, why: 'كل القماش: الجوانب والأرضية.' }
+      ],
+      summary: `<b>المساحة الجانبية</b> للهرم الرباعي القائم المنتظم = مجموع مساحات المثلثات الجانبية = ٤ × مساحة أحد المثلثات الجانبية = ٤ × ${H()} × ضلع القاعدة × الارتفاع الجانبي.
+        <br><b>المساحة الكلية</b> = المساحة الجانبية + مساحة القاعدة.`
+    }),
+    LAB.quizStep({ make: makeQs }),
+    LAB.resultStep({
+      summary: ['مساحة المثلث الجانبي = ½ × ضلع القاعدة × الارتفاع الجانبي.', 'المساحة الجانبية = ٤ × مساحة أحد المثلثات الجانبية.', 'المساحة الكلية = المساحة الجانبية + مساحة القاعدة المربعة.']
+    })
+  ]
+});
+</script>
+</body>
+</html>

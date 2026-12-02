@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حجم الهرم الرباعي المنتظم</title>
+<link rel="stylesheet" href="../assets/lab.css">
+</head>
+<body>
+<script src="../assets/lab.js"></script>
+<script>
+const { N, S, E, ar, fmt, el, anim, snd } = LAB;
+const VW = 640, VH = 420, BASEY = 360;
+let svg, a = 6, h = 10, boxF = 0, pyrF = 1, pours = 0, stream = 0;
+const third = { f: [1, 3] };
+function dims() {
+  const k = Math.min(150 / a, 250 / h, 26);
+  const w = a * k, hh = h * k, dx = w * .42, dy = -w * .3;
+  return { k, w, hh, dx, dy };
+}
+const pp = a2 => a2.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ');
+function draw() {
+  const { w, hh, dx, dy } = dims();
+  /* الهرم على اليسار والصندوق على اليمين */
+  const px = 70, bx = 380;
+  const FL = [px, BASEY], FR = [px + w, BASEY], BR = [px + w + dx, BASEY + dy], BL = [px + dx, BASEY + dy];
+  const AP = [px + (w + dx) / 2, BASEY + dy / 2 - hh];
+  const pyrTop = AP[1], pyrBot = BASEY;
+  const level = pyrBot - (pyrBot - pyrTop) * Math.cbrt(pyrF) ;   /* سطح الماء داخل الهرم */
+  const bF = [bx, BASEY], bR = [bx + w, BASEY], bTR = [bx + w, BASEY - hh], bTL = [bx, BASEY - hh];
+  const off = (p, k2 = 1) => [p[0] + dx * k2, p[1] + dy * k2];
+  const wl = BASEY - hh * boxF;
+  let s = `<defs><clipPath id="pc"><rect x="0" y="${pyrF > 0 ? BASEY - (BASEY - pyrTop) * pyrF ** (1 / 3) * 1.001 : BASEY}" width="${VW}" height="${VH}"/></clipPath>
+      <linearGradient id="wt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#0284c7"/></linearGradient></defs>
+    <rect width="${VW}" height="${VH}" rx="18" fill="#f8fafc"/>
+    <rect x="20" y="${BASEY + 2}" width="${VW - 40}" height="10" rx="5" fill="#cbd5e1"/>`;
+  /* الصندوق: الخلف */
+  s += `<polygon points="${pp([bTL, off(bTL), off(bF), bF])}" fill="#e0f2fe" opacity=".6" stroke="#0369a1" stroke-dasharray="5 4"/>
+    <polygon points="${pp([off(bF), off(bR), off(bTR), off(bTL)])}" fill="#e0f2fe" opacity=".5" stroke="#0369a1" stroke-dasharray="5 4"/>`;
+  /* ماء الصندوق */
+  if (boxF > 0) {
+    s += `<polygon points="${pp([bF, bR, [bR[0], wl], [bF[0], wl]])}" fill="url(#wt)" opacity=".85"/>
+      <polygon points="${pp([bR, off(bR), [off(bR)[0], off(bR)[1] - hh * boxF], [bR[0], wl]])}" fill="#0369a1" opacity=".7"/>
+      <polygon points="${pp([[bF[0], wl], [bR[0], wl], off([bR[0], wl]), off([bF[0], wl])])}" fill="#7dd3fc" opacity=".95"/>`;
+  }
+  /* خطوط الأثلاث */
+  [1, 2].forEach(i => { const y = BASEY - hh * i / 3; s += `<line x1="${bx - 8}" x2="${bx + w}" y1="${y}" y2="${y}" stroke="#0f172a" stroke-dasharray="3 4" opacity=".5"/><text x="${bx - 14}" y="${y + 5}" text-anchor="end" font-size="18" font-weight="800" fill="#334155" direction="ltr">${i === 1 ? '⅓' : '⅔'}</text>`; });
+  /* الصندوق: الأمام */
+  s += `<polygon points="${pp([bF, bR, bTR, bTL])}" fill="#bae6fd" fill-opacity=".18" stroke="#0369a1" stroke-width="3"/>
+    <polygon points="${pp([bR, off(bR), off(bTR), bTR])}" fill="#bae6fd" fill-opacity=".15" stroke="#0369a1" stroke-width="3"/>
+    <polygon points="${pp([bTL, bTR, off(bTR), off(bTL)])}" fill="none" stroke="#0369a1" stroke-width="3"/>
+    <text x="${bx + w / 2}" y="${BASEY + 36}" text-anchor="middle" font-size="17" font-weight="800" fill="#0369a1">الصندوق (متوازي مستطيلات)</text>`;
+  /* الهرم */
+  const faces = `<polygon points="${pp([FL, FR, AP])}"/><polygon points="${pp([FR, BR, AP])}"/>`;
+  s += `<polygon points="${pp([BL, BR, AP])}" fill="#fef3c7" stroke="#b45309" stroke-dasharray="5 4"/>
+    <g clip-path="url(#pc)" fill="url(#wt)" opacity=".85">${pyrF > 0 ? faces : ''}</g>
+    <polygon points="${pp([FL, FR, AP])}" fill="#fde68a" fill-opacity=".25" stroke="#b45309" stroke-width="3"/>
+    <polygon points="${pp([FR, BR, AP])}" fill="#fcd34d" fill-opacity=".2" stroke="#b45309" stroke-width="3"/>
+    <polygon points="${pp([FL, FR, BR, BL])}" fill="none" stroke="#b45309" stroke-width="2" stroke-dasharray="5 4"/>
+    <line x1="${AP[0]}" y1="${AP[1]}" x2="${AP[0]}" y2="${BASEY + dy / 2}" stroke="#dc2626" stroke-width="2" stroke-dasharray="4 4"/>
+    <text x="${px + w / 2 + 20}" y="${BASEY + 36}" text-anchor="middle" font-size="17" font-weight="800" fill="#b45309">الهرم الرباعي</text>
+    <text x="${AP[0] + 30}" y="${(AP[1] + BASEY) / 2}" text-anchor="middle" font-size="15" font-weight="800" fill="#dc2626">${ar(h)}</text>
+    <text x="${bx + w + dx + 22}" y="${BASEY - hh / 2 + dy}" text-anchor="middle" font-size="15" font-weight="800" fill="#dc2626">${ar(h)}</text>`;
+  /* تيار الماء */
+  if (stream > 0) {
+    const sx0 = AP[0] + 10, sy0 = AP[1] + 20, ex = bx + w / 2 + dx / 2, ey = BASEY - hh * boxF + dy / 2;
+    s += `<path d="M${sx0} ${sy0} C ${sx0 + 120} ${sy0 - 90}, ${ex - 40} ${ey - 160}, ${ex} ${ey}" stroke="#0ea5e9" stroke-width="${6 * stream}" fill="none" stroke-linecap="round" opacity=".85" stroke-dasharray="14 8"/>`;
+  }
+  svg.innerHTML = s;
+  LAB.hud(`<span class="pill">📐 القاعدة: ${ar(a)} × ${ar(a)}، الارتفاع: ${ar(h)}</span><span class="pill">💧 مرات السكب: ${ar(pours)}</span><span class="pill">📦 امتلاء الصندوق: ${boxF >= .999 ? 'ممتلئ ✔' : ar(Math.round(boxF * 3)) + ' من ٣ أثلاث'}</span>`);
+}
+async function pour(fast) {
+  if (boxF >= .999) { LAB.toast('الصندوق ممتلئ!'); return false; }
+  LAB.lock(true); snd.water();
+  const b0 = boxF, d = fast ? 700 : 1600;
+  await anim(250, p => { stream = p; draw(); });
+  await anim(d, p => { pyrF = 1 - p; boxF = b0 + p / 3; draw(); });
+  boxF = Math.min(1, Math.round((b0 + 1 / 3) * 3) / 3); pyrF = 0; stream = 0; pours++; draw();
+  await LAB.sleep(fast ? 150 : 350);
+  if (boxF < .999) { await anim(fast ? 300 : 600, p => { pyrF = p; draw(); }); pyrF = 1; draw(); }
+  snd.pop(); LAB.lock(false); return true;
+}
+function resetWater() { boxF = 0; pyrF = 1; pours = 0; stream = 0; draw(); }
+
+function stepPour() {
+  a = 6; h = 10; resetWater();
+  LAB.panel(`<h2>💧 التجربة ١: اسكب الماء</h2>
+    <p>عندنا <b>هرم رباعي</b> مملوء بالماء، و<b>صندوق</b> فارغ له القاعدة نفسها والارتفاع نفسه. اسكب ماء الهرم في الصندوق، وكرّر حتى يمتلئ الصندوق.</p>
+    <div class="actions"><button class="btn go" id="go">💧 اسكب الهرم في الصندوق</button><button class="btn" id="rs">↺ أفرغ الصندوق</button></div>
+    <div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn(null, LAB.rows('p').length >= 3)}</div>`);
+  LAB.$('go').onclick = async () => {
+    if (!(await pour(false))) return;
+    const st = ['ثلث الصندوق ⅓', 'ثلثا الصندوق ⅔', 'امتلأ الصندوق تماماً ✔'][pours - 1];
+    LAB.row([`السكبة ${ar(pours)}`, '', st], 'p' + pours);
+    if (pours < 3) LAB.fb(`بعد ${pours === 1 ? 'السكبة الأولى' : 'السكبة الثانية'} امتلأ ${pours === 1 ? 'ثلث' : 'ثلثا'} الصندوق. هل يكفي الماء؟ اسكب مرة أخرى.`, 'info');
+    else { LAB.fb('🎉 امتلأ الصندوق بعد <b>٣ سكبات</b> بالضبط! أي أن حجم الصندوق = ٣ × حجم الهرم.', 'ok'); LAB.enableNext(); snd.win(); }
+  };
+  LAB.$('rs').onclick = () => { if (!LAB.busy) resetWater(); };
+}
+function stepTry() {
+  a = 4; h = 9; resetWater();
+  LAB.panel(`<h2>🛠️ التجربة ٢: هل تتكرّر النتيجة دائماً؟</h2><p>غيّر ضلع القاعدة والارتفاع (للهرم والصندوق معاً)، ثم املأ الصندوق. سجّل تجربتين على الأقل.</p>
+    <div class="ctrl"><label>ضلع القاعدة <input type="range" id="sa" min="2" max="9" value="4"><b id="va"></b></label>
+      <label>الارتفاع <input type="range" id="sh" min="3" max="15" value="9"><b id="vh"></b></label></div>
+    <div class="actions"><button class="btn go" id="go">💧 املأ الصندوق بالهرم</button></div>
+    <div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn(null, LAB.rows('t').length >= 2)}</div>`);
+  const rd = () => { a = +LAB.$('sa').value; h = +LAB.$('sh').value; LAB.$('va').textContent = ar(a); LAB.$('vh').textContent = ar(h); resetWater(); };
+  ['sa', 'sh'].forEach(id => LAB.$(id).oninput = rd); rd();
+  LAB.$('go').onclick = async () => {
+    resetWater(); document.querySelectorAll('input[type=range]').forEach(x => x.disabled = true);
+    while (boxF < .999) await pour(true);
+    document.querySelectorAll('input[type=range]').forEach(x => x.disabled = false);
+    const V = a * a * h;
+    LAB.row([`قاعدة ${ar(a)}، ارتفاع ${ar(h)}`, `حجم الصندوق = ${E(a, '×', a, '×', h, '=', V)}`, `٣ سكبات ← حجم الهرم = ${E(V, '÷', 3, '=', +(V / 3).toFixed(2))}`], `t${a}-${h}`);
+    LAB.fb(`مرة أخرى <b>٣ سكبات</b>! حجم الصندوق ${ar(V)}، إذن حجم الهرم = ${E(third, '×', V, '=', +(V / 3).toFixed(2))}.`, 'ok');
+    if (LAB.rows('t').length >= 2) LAB.enableNext();
+  };
+}
+
+function makeQs() {
+  const show = (aa, hh) => () => { a = aa; h = hh; resetWater(); };
+  const V = (aa, hh) => aa * aa * hh / 3;
+  const q = (aa, hh, txt) => { const v = V(aa, hh); return { q: txt || `هرم رباعي قائم منتظم طول ضلع قاعدته ${ar(aa)} سم، وارتفاعه ${ar(hh)} سم. أوجد حجمه.`, show: show(aa, hh), opts: LAB.shuffle([v, aa * aa * hh, v * 2, aa * hh]).filter((x, i, a2) => a2.indexOf(x) === i).map(x => ({ h: `${ar(+x.toFixed(2))} سم³`, v: x })), ans: v, why: `${E(third, '×', '(', aa, '×', aa, ')', '×', hh, '=', third, '×', aa * aa * hh, '=', +v.toFixed(2))} سم³` }; };
+  return [
+    q(6, 10, 'هرم رباعي قائم منتظم طول ضلع قاعدته ٦ سم وارتفاعه ١٠ سم. أوجد حجمه.'),
+    { q: 'حجم الهرم الرباعي = ............ حجم متوازي المستطيلات المشترك معه في القاعدة والارتفاع.', opts: [{ h: L3(), v: 1 }, { h: LAB.F(1, 2), v: 2 }, { h: ar(3) + ' أمثال', v: 3 }], ans: 1, why: 'احتجنا ٣ أهرام من الماء لنملأ صندوقاً واحداً.' },
+    q(12, 15, 'هرم رباعي قائم منتظم طول ضلع قاعدته ١٢ سم وارتفاعه ١٥ سم. أوجد حجمه.'),
+    q(9, 12, 'أوجد حجم هرم رباعي قائم منتظم طول ضلع قاعدته ٩ سم وارتفاعه ١٢ سم.'),
+    { q: 'صندوق حجمه ٩٠ سم³. ما حجم هرم له القاعدة نفسها والارتفاع نفسه؟', show: show(3, 10), opts: [30, 270, 45, 90].map(x => ({ h: `${ar(x)} سم³`, v: x })), ans: 30, why: `${E(third, '×', 90, '=', 30)} سم³` },
+    (() => { const aa = LAB.pick([3, 6, 9]), hh = LAB.pick([4, 5, 8, 10]); return q(aa, hh); })(),
+    { q: 'هرم حجمه ٥٠ سم³. ما حجم الصندوق الذي له القاعدة نفسها والارتفاع نفسه؟', opts: [150, 100, 25, 50].map(x => ({ h: `${ar(x)} سم³`, v: x })), ans: 150, why: 'الصندوق يتسع ٣ أهرام: ٣ × ٥٠ = ١٥٠.' },
+    { q: 'حجم الهرم الرباعي =', opts: [{ h: `${L3()} × مساحة القاعدة × الارتفاع`, v: 1 }, { h: 'مساحة القاعدة × الارتفاع', v: 2 }, { h: `${LAB.F(1, 2)} × مساحة القاعدة × الارتفاع`, v: 3 }], ans: 1, why: 'كما اكتشفنا بتجربة السكب.' }
+  ];
+}
+function L3() { return LAB.F(1, 3); }
+
+LAB.start({
+  id: 'u2l6', unitClass: 'u2', unit: 'وحدة الهندسة والقياس', lesson: 'الدرس السادس',
+  title: 'حجم الهرم الرباعي المنتظم', realLife: 'سكب الماء من الهرم في الصندوق 💧',
+  goals: ['أحسب حجم الهرم الرباعي القائم المنتظم.'],
+  question: 'هرم وصندوق لهما القاعدة نفسها والارتفاع نفسه. كم هرماً من الماء يملأ الصندوق؟',
+  tools: ['هرم رباعي مملوء بالماء', 'صندوق (متوازي مستطيلات) له القاعدة والارتفاع نفساهما', 'منزلقات لتغيير الأبعاد'],
+  notebook: ['التجربة', 'الحساب', 'النتيجة'],
+  nextExp: 'u3-l1-proportion.html',
+  init: () => { svg = el('svg', { viewBox: `0 0 ${VW} ${VH}`, role: 'img', 'aria-label': 'هرم وصندوق وماء' }, LAB.$('stage')); svg.style.maxWidth = '680px'; svg.style.margin = '0 auto'; draw(); },
+  reset: () => { a = 6; h = 10; resetWater(); },
+  steps: [
+    LAB.predictStep({
+      story: 'نملأ هرماً رباعياً بالماء ثم نسكبه في صندوق له <b>القاعدة نفسها</b> و<b>الارتفاع نفسه</b>.',
+      question: 'كم مرة نحتاج أن نسكب الهرم حتى يمتلئ الصندوق تماماً؟',
+      options: ['مرتين', '٣ مرات', '٤ مرات', '٦ مرات'], correct: 1,
+      enter: () => { a = 6; h = 10; resetWater(); }
+    }),
+    { label: 'اسكب الماء', enter: stepPour },
+    { label: 'غيّر الأبعاد', enter: stepTry },
+    LAB.concludeStep({
+      qs: [
+        { q: 'الصندوق امتلأ بعد ............ من الهرم.', o: ['٣ سكبات', 'سكبتين', '٤ سكبات'], a: 0, why: 'في كل التجارب، مهما تغيّرت الأبعاد.' },
+        { q: 'إذن حجم الهرم =', o: [`${L3()} حجم الصندوق`, `${LAB.F(1, 2)} حجم الصندوق`, '٣ × حجم الصندوق'], a: 0, why: 'الصندوق يتسع ثلاثة أهرام.' },
+        { q: 'وبما أن حجم الصندوق = مساحة القاعدة × الارتفاع، فإن حجم الهرم =', o: [`${L3()} × مساحة القاعدة × الارتفاع`, 'مساحة القاعدة × الارتفاع ÷ ٢'], a: 0, why: 'نضرب في الثلث.' }
+      ],
+      summary: `حجم الهرم الرباعي = ${L3()} حجم متوازي المستطيلات المشترك معه في القاعدة والارتفاع
+        <br>= ${L3()} × مساحة القاعدة × الارتفاع. مثال: قاعدة ضلعها ٦ سم وارتفاع ١٠ سم: ${E(third, '×', '(', 6, '×', 6, ')', '×', 10, '=', 120)} سم³.`
+    }),
+    LAB.quizStep({ make: makeQs }),
+    LAB.resultStep({
+      summary: ['الصندوق يتسع ٣ أهرام لها القاعدة والارتفاع نفساهما.', `حجم الهرم الرباعي = ${L3()} × مساحة القاعدة × الارتفاع.`, 'مساحة القاعدة المربعة = الضلع × الضلع.']
+    })
+  ]
+});
+</script>
+</body>
+</html>

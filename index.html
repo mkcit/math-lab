@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مختبر الرياضيات التفاعلي – الصف السابع</title>
+<meta name="description" content="تجارب محاكاة تفاعلية من الحياة الواقعية لطلاب الصف السابع: الأعداد الصحيحة، الهندسة والقياس، التناسب.">
+<link rel="stylesheet" href="assets/lab.css">
+<style>
+  .hero{background:linear-gradient(135deg,#0f766e,#4338ca 60%,#c2410c);color:#fff;padding:28px 18px 34px;text-align:center}
+  .hero h1{margin:0;font-size:1.9rem;line-height:1.4}
+  .hero p{margin:.4em auto 0;max-width:640px;opacity:.95}
+  .how{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:14px}
+  .how span{background:rgba(255,255,255,.18);border-radius:999px;padding:3px 12px;font-size:.88rem}
+  .unit{margin:18px 0 6px;display:flex;align-items:center;gap:10px}
+  .unit h2{margin:0;font-size:1.25rem}
+  .unit .tag{border-radius:999px;padding:2px 12px;color:#fff;font-weight:800;font-size:.85rem}
+  .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+  .exp{display:flex;flex-direction:column;gap:4px;background:#fff;border-radius:18px;box-shadow:var(--sh);padding:14px 16px;text-decoration:none;color:var(--ink);
+    border-top:6px solid var(--c);transition:transform .15s,box-shadow .15s;position:relative}
+  .exp:hover{transform:translateY(-3px);box-shadow:0 10px 26px rgba(15,23,42,.12)}
+  .exp .ic{font-size:2.2rem;line-height:1.2}
+  .exp b{font-size:1.05rem}
+  .exp small{color:var(--muted)}
+  .exp .st{position:absolute;top:10px;left:12px;font-size:1rem;letter-spacing:1px}
+  .exp .ls{font-size:.8rem;color:var(--c);font-weight:800}
+  .note{font-size:.92rem}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div style="font-size:2.6rem">🔬📐🧮</div>
+  <h1>مختبر الرياضيات التفاعلي</h1>
+  <p>تجارب من الحياة الواقعية لطلاب <b>الصف السابع</b> – الفصل الدراسي الأول. جرّب بنفسك، لاحظ، استنتج القاعدة، ثم اختبر نفسك واجمع النجوم ⭐</p>
+  <div class="how"><span>١ أتوقّع</span><span>٢ أجرّب</span><span>٣ ألاحظ</span><span>٤ أستنتج</span><span>٥ أتحدّى</span></div>
+</header>
+<main class="wrap" id="list"></main>
+<main class="wrap">
+  <div class="card note">
+    <b>👩‍🏫 للمعلّم وولي الأمر:</b> كل تجربة مبنية على بطاقة التعلّم الذاتي للدرس نفسه، وتسير بخطوات المنهج العلمي: سؤال وتوقّع، ثم تجربة يتحكّم فيها الطالب بنفسه، ثم دفتر ملاحظات يمتلئ تلقائياً، ثم استنتاج القاعدة، ثم تحدٍّ قصير بنجوم. تعمل التجارب على الجوال والحاسوب، ولا تحتاج إلى تسجيل دخول، وتُحفظ النجوم على جهاز الطالب.
+  </div>
+</main>
+<footer class="foot">مختبر الرياضيات التفاعلي – الصف السابع</footer>
+<script src="assets/lab.js"></script>
+<script>
+const UNITS = [
+  { t: 'الوحدة الأولى: الأعداد الصحيحة', c: '#0f766e', x: [
+    { f: 'u1-l1-integers', id: 'u1l1', ic: '🛗', n: 'الأعداد الصحيحة وتمثيلها على خط الأعداد', r: 'مصعد العمارة والطوابق تحت الأرض', l: 'الدرس الأول' },
+    { f: 'u1-l2-compare', id: 'u1l2', ic: '🎯', n: 'مقارنة الأعداد الصحيحة وترتيبها', r: 'مسابقة التصويب ودرجات الحرارة', l: 'الدرس الثاني' },
+    { f: 'u1-l3-absolute', id: 'u1l3', ic: '🚶', n: 'القيمة المطلقة للعدد الصحيح', r: 'المشي من البيت وعدّ الخطوات', l: 'الدرس الثالث' }] },
+  { t: 'الوحدة: الهندسة والقياس', c: '#4338ca', x: [
+    { f: 'u2-l1-cartesian', id: 'u2l1', ic: '🛵', n: 'المستوى الديكارتي', r: 'سائق التوصيل في خريطة الحيّ', l: 'الدرس الأول' },
+    { f: 'u2-l2-transform', id: 'u2l2', ic: '🪞', n: 'الانعكاس والانسحاب', r: 'البحيرة والمرآة وتحريك السيارة', l: 'الدرس الثاني' },
+    { f: 'u2-l3-volume', id: 'u2l3', ic: '🧊', n: 'حجم متوازي المستطيلات وحجم المكعب', r: 'ملء الخزان بالمكعبات', l: 'الدرس الثالث' },
+    { f: 'u2-l4-pyramid', id: 'u2l4', ic: '⛺', n: 'الهرم الرباعي', r: 'طيّ الشبكة إلى خيمة', l: 'الدرس الرابع' },
+    { f: 'u2-l5-pyramid-area', id: 'u2l5', ic: '✂️', n: 'المساحة الجانبية والكلية للهرم الرباعي', r: 'قصّ قماش الخيمة', l: 'الدرس الخامس' },
+    { f: 'u2-l6-pyramid-volume', id: 'u2l6', ic: '💧', n: 'حجم الهرم الرباعي المنتظم', r: 'سكب الماء من الهرم في الصندوق', l: 'الدرس السادس' }] },
+  { t: 'الوحدة: التناسب', c: '#c2410c', x: [
+    { f: 'u3-l1-proportion', id: 'u3l1', ic: '🍋', n: 'التناسب', r: 'عصير الليمون وتوزيع المال', l: 'الدرس الأول' },
+    { f: 'u3-l2-direct', id: 'u3l2', ic: '🚗', n: 'التناسب الطردي', r: 'رحلة السيارة وخزان الوقود', l: 'الدرس الثاني' }] }
+];
+let stars = id => { try { return +(localStorage.getItem('mlab:' + id) || 0); } catch (e) { return 0; } };
+document.getElementById('list').innerHTML = UNITS.map(u => `
+  <div class="unit"><span class="tag" style="background:${u.c}">${u.x.length.toLocaleString('ar-EG')} تجارب</span><h2 style="color:${u.c}">${u.t}</h2></div>
+  <div class="grid">${u.x.map(e => { const s = stars(e.id); return `
+    <a class="exp" style="--c:${u.c}" href="labs/${e.f}.html">
+      <span class="st" title="نجومك">${s ? '⭐'.repeat(s) + '☆'.repeat(3 - s) : ''}</span>
+      <span class="ic">${e.ic}</span><span class="ls">${e.l}</span><b>${e.n}</b><small>🧪 التجربة: ${e.r}</small></a>`; }).join('')}</div>`).join('');
+</script>
+</body>
+</html>

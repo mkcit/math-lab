@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>التناسب الطردي</title>
+<link rel="stylesheet" href="../assets/lab.css">
+</head>
+<body>
+<script src="../assets/lab.js"></script>
+<script>
+const { N, S, E, F, ar, fmt, el, anim, snd } = LAB;
+const VW = 620, VH = 540, RX0 = 60, RX1 = 580, GX0 = 80, GX1 = 580, GY0 = 490, GY1 = 220;
+let svg, sc = { k: 4, xmax: 30, ymax: 120, xs: 5, ys: 20, xl: 'الوقود (لتر) س', yl: 'المسافة (كم) ص', icon: '🚗' };
+let pts = [], carD = 0, fuel = 0, line = false, guide = null, roadOn = true;
+const gx = v => GX0 + v / sc.xmax * (GX1 - GX0), gy = v => GY0 - v / sc.ymax * (GY0 - GY1);
+function draw() {
+  let s = `<rect width="${VW}" height="${VH}" rx="18" fill="#fff7ed"/>`;
+  if (roadOn) {
+    const cx = RX0 + carD / sc.ymax * (RX1 - RX0);
+    s += `<rect x="20" y="70" width="${VW - 40}" height="70" rx="12" fill="#475569"/>
+      <line x1="30" x2="${VW - 30}" y1="105" y2="105" stroke="#fff" stroke-width="4" stroke-dasharray="20 14"/>
+      ${[0, 20, 40, 60, 80, 100, 120].map(v => `<text x="${RX0 + v / 120 * (RX1 - RX0)}" y="160" text-anchor="middle" font-size="14" font-weight="700" fill="#334155">${ar(v)} كم</text><line x1="${RX0 + v / 120 * (RX1 - RX0)}" x2="${RX0 + v / 120 * (RX1 - RX0)}" y1="140" y2="146" stroke="#334155" stroke-width="2"/>`).join('')}
+      <rect x="${RX0}" y="140" width="${cx - RX0}" height="6" fill="#f97316"/>
+      <g transform="translate(${cx},100) scale(-1,1)"><text y="14" text-anchor="middle" font-size="44">🚗</text></g>
+      <g transform="translate(70,40)"><rect x="-40" y="-22" width="150" height="34" rx="10" fill="#fff" stroke="#f97316"/><text x="35" y="1" text-anchor="middle" font-size="16" font-weight="800" fill="#9a3412">⛽ في الخزان: ${ar(Math.round(fuel))} لتر</text></g>`;
+  } else {
+    s += `<text x="${VW / 2}" y="80" text-anchor="middle" font-size="56">🅿️</text><text x="${VW / 2}" y="140" text-anchor="middle" font-size="19" font-weight="800" fill="#9a3412">موقف سيارات: الثمن حسب عدد الساعات</text>`;
+  }
+  /* الرسم البياني */
+  s += `<rect x="${GX0}" y="${GY1 - 10}" width="${GX1 - GX0 + 10}" height="${GY0 - GY1 + 10}" fill="#fff" stroke="#fed7aa"/>`;
+  for (let v = 0; v <= sc.xmax; v += sc.xs) s += `<line x1="${gx(v)}" x2="${gx(v)}" y1="${GY1 - 10}" y2="${GY0}" stroke="#fde4cf"/><text x="${gx(v)}" y="${GY0 + 20}" text-anchor="middle" font-size="13" font-weight="700" fill="#334155">${ar(v)}</text>`;
+  for (let v = 0; v <= sc.ymax; v += sc.ys) s += `<line x1="${GX0}" x2="${GX1 + 10}" y1="${gy(v)}" y2="${gy(v)}" stroke="#fde4cf"/><text x="${GX0 - 8}" y="${gy(v) + 5}" text-anchor="end" font-size="13" font-weight="700" fill="#334155" direction="ltr">${ar(v)}</text>`;
+  s += `<line x1="${GX0}" x2="${GX1 + 14}" y1="${GY0}" y2="${GY0}" stroke="#1e293b" stroke-width="3"/><line x1="${GX0}" x2="${GX0}" y1="${GY0}" y2="${GY1 - 16}" stroke="#1e293b" stroke-width="3"/>
+    <text x="${(GX0 + GX1) / 2}" y="${GY0 + 42}" text-anchor="middle" font-size="15" font-weight="800" fill="#1d4ed8">${sc.xl}</text>
+    <text x="${GX0 + 6}" y="${GY1 - 22}" text-anchor="middle" font-size="15" font-weight="800" fill="#15803d">${sc.yl}</text>`;
+  if (line) s += `<line x1="${gx(0)}" y1="${gy(0)}" x2="${gx(sc.xmax)}" y2="${gy(sc.k * sc.xmax)}" stroke="#f97316" stroke-width="4" class="fade-in"/><circle cx="${gx(0)}" cy="${gy(0)}" r="8" fill="#dc2626"/><text x="${gx(0) + 30}" y="${gy(0) - 10}" font-size="14" font-weight="800" fill="#dc2626" text-anchor="middle">(٠، ٠)</text>`;
+  if (guide) s += `<line x1="${gx(guide.x)}" y1="${GY0}" x2="${gx(guide.x)}" y2="${gy(guide.y)}" stroke="#2563eb" stroke-width="3" stroke-dasharray="6 5"/><line x1="${GX0}" y1="${gy(guide.y)}" x2="${gx(guide.x)}" y2="${gy(guide.y)}" stroke="#16a34a" stroke-width="3" stroke-dasharray="6 5"/><circle cx="${gx(guide.x)}" cy="${gy(guide.y)}" r="9" fill="#2563eb"/>`;
+  s += pts.map(p => `<circle cx="${gx(p[0])}" cy="${gy(p[1])}" r="8" fill="#16a34a" stroke="#fff" stroke-width="3" class="pop"/>`).join('');
+  svg.innerHTML = s;
+}
+function setScene(car) {
+  if (car) sc = { k: 4, xmax: 30, ymax: 120, xs: 5, ys: 20, xl: 'الوقود (لتر) س', yl: 'المسافة (كم) ص' };
+  else sc = { k: 20, xmax: 14, ymax: 280, xs: 2, ys: 40, xl: 'عدد الساعات س', yl: 'الثمن ص' };
+  roadOn = car; pts = []; line = false; guide = null; carD = 0; fuel = 0; draw();
+}
+
+/* الخطوة ١: الرحلة */
+function stepTrip() {
+  setScene(true);
+  LAB.panel(`<h2>🚗 التجربة ١: رحلة السيارة</h2>
+    <p>هذه السيارة تستهلك الوقود بانتظام. ضع كمية من الوقود، وانطلق، وسجّل المسافة التي تقطعها حتى يفرغ الخزان. جرّب <b>٤ كميات مختلفة</b>.</p>
+    <div class="ctrl"><label>⛽ الوقود <input type="range" id="sf" min="1" max="30" value="15"><b id="vf"></b> لتر</label></div>
+    <div class="actions"><button class="btn go" id="go">🚗 انطلق</button></div>
+    <p class="muted" id="cnt"></p><div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn(null, LAB.rows('r').length >= 4)}</div>`);
+  const rd = () => { LAB.$('vf').textContent = ar(LAB.$('sf').value); fuel = +LAB.$('sf').value; carD = 0; draw(); };
+  LAB.$('sf').oninput = rd; rd();
+  const upd = () => LAB.$('cnt').textContent = `الرحلات المسجّلة: ${ar(Math.min(LAB.rows('r').length, 4))} من ٤`;
+  upd();
+  LAB.$('go').onclick = async () => {
+    const L = +LAB.$('sf').value, D = L * sc.k; LAB.lock(true); LAB.$('sf').disabled = true;
+    await anim(Math.min(2600, 500 + D * 18), p => { carD = D * p; fuel = L * (1 - p); draw(); if (Math.random() < .08) snd.tick(); });
+    carD = D; fuel = 0; draw(); LAB.lock(false); LAB.$('sf').disabled = false; snd.ok();
+    if (!pts.some(p => p[0] === L)) pts.push([L, D]); draw();
+    LAB.row([`${ar(L)} لتر`, `${ar(D)} كم`, E(D, '÷', L, '=', D / L)], 'r' + L);
+    LAB.fb(`بـ ${ar(L)} لتراً قطعت السيارة <b>${ar(D)} كم</b>. احسب في دفتر الملاحظات: المسافة ÷ الوقود. ماذا تلاحظ؟ 🤔`, 'ok'); upd();
+    if (LAB.rows('r').length >= 4) LAB.enableNext();
+  };
+}
+
+/* الخطوة ٢: الرسم البياني */
+function stepGraph() {
+  setScene(true); pts = LAB.rows('r').map(r => { const L = +r.key.slice(1); return [L, L * 4]; }); carD = 0; draw();
+  let st = 0;
+  LAB.panel(`<h2>📈 التجربة ٢: ارسم رحلاتك</h2><p>كل رحلة سجّلتها صارت نقطة <b>(الوقود، المسافة)</b> على الرسم البياني.</p>
+    <div class="actions"><button class="btn go" id="ln">📈 صِل النقاط بخط</button></div><div id="q2"></div>
+    <div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn()}</div>`);
+  LAB.$('ln').onclick = () => {
+    line = true; draw(); snd.ok(); LAB.$('ln').disabled = true;
+    LAB.$('q2').innerHTML = `<div class="q">النقاط كلها على <b>خط مستقيم</b>. إذا مددنا الخط إلى الأسفل، من أين يبدأ؟</div><div class="chips"><button class="chip" data-v="1">من نقطة الأصل (٠، ٠)</button><button class="chip" data-v="0">من النقطة (٠، ٢٠)</button></div>`;
+    LAB.bindChips('#q2 .chip', c => {
+      if (c.dataset.v !== '1') { c.classList.add('wrong'); snd.bad(); LAB.fb('🤔 بدون وقود (٠ لتر) كم كيلومتراً تقطع السيارة؟', 'warn'); return; }
+      c.classList.add('right'); snd.ok(); document.querySelectorAll('#q2 .chip').forEach(x => x.disabled = true);
+      LAB.fb('✅ صحيح: ٠ لتر ← ٠ كم. الخط يمرّ بنقطة الأصل.', 'ok');
+      guide = { x: 25, y: 100 }; draw();
+      LAB.$('q2').insertAdjacentHTML('beforeend', `<div class="q">📏 استخدم الخط: كم كيلومتراً تقطع السيارة إذا استهلكت <b>٢٥ لتراً</b>؟</div><div class="chips" id="q3">${[100, 90, 125, 75].map(v => `<button class="chip big" data-v="${v}">${ar(v)}</button>`).join('')}</div>`);
+      LAB.bindChips('#q3 .chip', c2 => {
+        if (+c2.dataset.v === 100) {
+          c2.classList.add('right'); snd.ok(); document.querySelectorAll('#q3 .chip').forEach(x => x.disabled = true);
+          LAB.row(['٢٥ لتر (من الرسم)', '١٠٠ كم', E(100, '÷', 25, '=', 4)], 'g25');
+          LAB.fb(`✅ ١٠٠ كم. وبالتناسب: ${E({ f: [15, 60] }, '=', { f: [25, 'س'] })} ← ${E(15, '×', 'س', '=', 60, '×', 25)} ← س = ١٠٠ كم.`, 'ok'); LAB.enableNext();
+        } else { c2.classList.add('wrong'); snd.bad(); LAB.fb('اتبع الخط الأزرق من ٢٥ إلى الأعلى حتى الخط البرتقالي، ثم الخط الأخضر إلى محور المسافة.', 'warn'); }
+      });
+    });
+  };
+}
+
+/* الخطوة ٣: موقف السيارات */
+const PARK = [[5, 100], [7, 140], [10, 200], [12, 240]];
+function stepPark() {
+  setScene(false); let k = 0;
+  LAB.panel(`<h2>🅿️ التجربة ٣: موقف السيارات</h2><p>يمثّل الجدول ثمن الوقوف في موقف سيارات حسب عدد الساعات. احسب <b>ص ÷ س</b> لكل صف، وشاهد النقطة على الرسم.</p>
+    <div id="pk"></div><div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn(null, LAB.rows('p').length >= PARK.length + 1)}</div>`);
+  const show = () => {
+    if (k < PARK.length) {
+      const [x, y] = PARK[k];
+      LAB.$('pk').innerHTML = `<div class="q">${ar(x)} ساعات ← الثمن ${ar(y)}. احسب: ${E(y, '÷', x, '=', '؟')}</div><div class="chips">${LAB.shuffle([y / x, y / x + 5, y - x, 10]).filter((v, i, a) => a.indexOf(v) === i).map(v => `<button class="chip big" data-v="${v}">${ar(v)}</button>`).join('')}</div>`;
+      LAB.bindChips('#pk .chip', c => {
+        if (+c.dataset.v !== y / x) { c.classList.add('wrong'); snd.bad(); return; }
+        c.classList.add('right'); snd.ok(); pts.push([x, y]); draw();
+        LAB.row([`${ar(x)} ساعات`, `${ar(y)}`, E(y, '÷', x, '=', 20)], 'p' + x);
+        LAB.fb(`${E(y, '÷', x, '=', 20)} ✅`, 'ok'); k++; setTimeout(show, 900);
+      });
+    } else {
+      line = true; draw();
+      LAB.$('pk').innerHTML = `<div class="q">ص ÷ س = ٢٠ في كل مرة! كم ثمن الوقوف <b>٩ ساعات</b>؟</div><div class="chips">${[180, 160, 200, 29].map(v => `<button class="chip big" data-v="${v}">${ar(v)}</button>`).join('')}</div>`;
+      LAB.bindChips('#pk .chip', c => {
+        if (+c.dataset.v !== 180) { c.classList.add('wrong'); snd.bad(); LAB.fb('الثمن = ٢٠ × عدد الساعات.', 'warn'); return; }
+        c.classList.add('right'); snd.ok(); pts.push([9, 180]); draw();
+        LAB.row(['٩ ساعات (حسبتها)', '١٨٠', E(180, '÷', 9, '=', 20)], 'p9');
+        LAB.fb(`✅ ص = ك × س = ${E(20, '×', 9, '=', 180)}. الثابت هنا ك = ٢٠.`, 'ok'); LAB.enableNext();
+      });
+    }
+  };
+  show();
+}
+
+function makeQs() {
+  const miss = () => { const k = LAB.pick([3, 5, 6, 8]), xs = LAB.shuffle([2, 3, 4, 5, 7, 9]).slice(0, 3), x = xs[2], y = k * x; return { q: `س وص متناسبتان طردياً. إذا كانت ص = ${ar(k * xs[0])} عندما س = ${ar(xs[0])}، فما قيمة ص عندما س = ${ar(x)}؟`, opts: LAB.shuffle([y, y + k, k * xs[0] + x, x * xs[0]]).filter((v, i, a) => a.indexOf(v) === i).map(v => ({ h: ar(v), v })), ans: y, why: `ك = ${E(k * xs[0], '÷', xs[0], '=', k)}، إذن ص = ${E(k, '×', x, '=', y)}.` }; };
+  const table = ok => { const k = LAB.pick([2, 4, 5]), xs = [1, 2, 3, 4], ys = xs.map(x => k * x + (ok ? 0 : (x === 3 ? 1 : 0))); return { q: `هل يمثّل الجدول تناسباً طردياً بين س وص؟<table style="margin:8px auto;border-collapse:collapse;font-size:1.1rem">${['س', 'ص'].map((h, r) => `<tr><th style="padding:4px 10px;background:#ffedd5">${h}</th>${(r ? ys : xs).map(v => `<td style="padding:4px 12px;border:1px solid #fed7aa">${ar(v)}</td>`).join('')}</tr>`).join('')}</table>`, tf: true, ans: ok, why: ok ? `ص ÷ س = ${ar(k)} في كل الأعمدة.` : 'ص ÷ س ليست ثابتة في كل الأعمدة.' }; };
+  return [
+    { q: 'سيارة تستهلك ١٥ لتراً من الوقود لتسير ٦٠ كم. كم كيلومتراً تقطع إذا استهلكت ٢٥ لتراً؟', opts: [100, 70, 75, 150].map(v => ({ h: ar(v) + ' كم', v })), ans: 100, why: `${E({ f: [15, 60] }, '=', { f: [25, 'س'] })} ← ١٥ × س = ٦٠ × ٢٥ ← س = ١٠٠ كم.` },
+    miss(),
+    table(true),
+    { q: 'إذا كانت س وص متناسبتين طردياً، فإن:', opts: [{ h: 'ص ÷ س = ك (ثابت)', v: 1 }, { h: 'ص + س = ك (ثابت)', v: 2 }, { h: 'ص − س = ك (ثابت)', v: 3 }], ans: 1, why: 'ونكتب ص = ك × س، وك ثابت التناسب.' },
+    { q: 'ثمن ٥ ساعات في موقف ١٠٠. ما ثابت التناسب ك (الثمن لكل ساعة)؟', opts: [20, 5, 500, 95].map(v => ({ h: ar(v), v })), ans: 20, why: `${E(100, '÷', 5, '=', 20)}` },
+    table(false),
+    { q: 'التمثيل البياني لتناسب طردي هو:', opts: [{ h: 'خط مستقيم يمرّ بنقطة الأصل', v: 1 }, { h: 'خط منحنٍ', v: 2 }, { h: 'خط لا يمرّ بنقطة الأصل', v: 3 }], ans: 1, why: 'كما رأينا في رحلة السيارة وموقف السيارات.' },
+    miss()
+  ];
+}
+
+LAB.start({
+  id: 'u3l2', unitClass: 'u3', unit: 'وحدة التناسب', lesson: 'الدرس الثاني',
+  title: 'التناسب الطردي', realLife: 'رحلة السيارة وخزان الوقود 🚗⛽',
+  goals: ['أتعرّف إلى مفهوم التناسب الطردي.', 'أستخدم التناسب الطردي في حل مسائل حياتية.'],
+  question: 'إذا ضاعفنا كمية الوقود في السيارة، ماذا يحدث للمسافة التي تقطعها؟ وهل توجد علاقة ثابتة بينهما؟',
+  tools: ['سيارة وخزان وقود', 'طريق مدرّج بالكيلومترات', 'رسم بياني يُرسم تلقائياً', 'جدول موقف السيارات'],
+  notebook: ['س', 'ص', 'ص ÷ س'],
+  nextExp: null,
+  init: () => { svg = el('svg', { viewBox: `0 0 ${VW} ${VH}`, role: 'img', 'aria-label': 'سيارة ورسم بياني' }, LAB.$('stage')); svg.style.maxWidth = '660px'; svg.style.margin = '0 auto'; setScene(true); },
+  reset: () => setScene(true),
+  steps: [
+    LAB.predictStep({
+      story: 'سيارة تقطع <b>٦٠ كم</b> عندما تستهلك <b>١٥ لتراً</b> من الوقود.',
+      question: 'إذا استهلكت <b>ضعف</b> كمية الوقود (٣٠ لتراً)، فإن المسافة التي تقطعها:',
+      options: ['تتضاعف (١٢٠ كم)', 'تبقى ٦٠ كم', 'تزيد ١٥ كم فقط (٧٥ كم)'], correct: 0,
+      enter: () => setScene(true)
+    }),
+    { label: 'رحلة السيارة', enter: stepTrip },
+    { label: 'الرسم البياني', enter: stepGraph },
+    { label: 'موقف السيارات', enter: stepPark },
+    LAB.concludeStep({
+      qs: [
+        { q: 'في الرحلات كلها، المسافة ÷ الوقود (ص ÷ س) كانت:', o: ['ثابتة (٤ دائماً)', 'تتغيّر في كل رحلة'], a: 0, why: 'نسبة ص إلى س ثابتة.' },
+        { q: 'كلما زادت كمية الوقود (س)، فإن المسافة (ص):', o: ['تزيد بالنسبة نفسها', 'تقلّ', 'لا تتغيّر'], a: 0, why: 'إذا تضاعفت س تضاعفت ص.' },
+        { q: 'التمثيل البياني للنقاط كان:', o: ['خطاً مستقيماً يمرّ بنقطة الأصل', 'خطاً منحنياً'], a: 0, why: 'هذه علامة التناسب الطردي.' }
+      ],
+      summary: `إذا كانت س وص متغيّرين بحيث <b>نسبة ص إلى س تساوي مقداراً ثابتاً (ك)</b>، نقول إن ص وس <b>متناسبان طردياً</b>، ونكتب: ${E({ f: ['ص', 'س'] }, '=', 'ك')} أو ص = ك × س، ويسمّى ك <b>ثابت التناسب</b>.
+        <br>مثال: في رحلة السيارة ك = ٤ (كم لكل لتر)، وفي موقف السيارات ك = ٢٠. التمثيل البياني: خط مستقيم يمرّ بنقطة الأصل.`
+    }),
+    LAB.quizStep({ make: makeQs }),
+    LAB.resultStep({
+      summary: ['في التناسب الطردي: ص ÷ س = ك ثابت، أي ص = ك × س.', 'كلما زادت س زادت ص بالنسبة نفسها.', 'التمثيل البياني خط مستقيم يمرّ بنقطة الأصل.']
+    })
+  ]
+});
+</script>
+</body>
+</html>

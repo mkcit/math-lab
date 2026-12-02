@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الأعداد الصحيحة</title>
+<link rel="stylesheet" href="../assets/lab.css">
+</head>
+<body>
+<script src="../assets/lab.js"></script>
+<script>
+const { N, S, E, ar, fmt, el, anim, snd } = LAB;
+const W = 470, H = 575, G = 335, FH = 50, MINF = -4, MAXF = 5, LX = 300, CX = 150;
+const yc = n => G - 25 - FH * n;
+let svg, car, ghost, mirrorG, lbls, curF = 0, tapFn = null;
+const fname = n => n > 0 ? `الطابق ${ar(n)}` : n === 0 ? 'الأرضي' : `تحت الأرض ${ar(-n)}`;
+
+function build() {
+  svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'عمارة بمصعد وخط أعداد رأسي' }, LAB.$('stage'));
+  let s = `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bae6fd"/><stop offset="1" stop-color="#f0f9ff"/></linearGradient>
+   <pattern id="soil" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#d9c4a3"/><circle cx="4" cy="5" r="1.7" fill="#b8996f"/><circle cx="13" cy="13" r="1.4" fill="#b8996f"/></pattern>
+   <marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f2937"/></marker></defs>
+   <rect width="${W}" height="${G}" fill="url(#sky)"/><rect y="${G}" width="${W}" height="${H - G}" fill="url(#soil)"/>
+   <circle cx="425" cy="40" r="22" fill="#fde047"/>
+   <rect x="0" y="${G - 3}" width="${W}" height="7" fill="#475569"/>
+   <text x="428" y="${G + 24}" text-anchor="middle" font-size="13" fill="#7c5a2e">سطح الأرض</text>`;
+  const top = yc(MAXF) - 25;
+  s += `<path d="M10 ${top} h260 l-14 -16 h-232z" fill="#9a3412"/>
+   <rect x="20" y="${top}" width="240" height="${G - top}" fill="#fde2c4" stroke="#9a3412" stroke-width="3"/>
+   <rect x="20" y="${G}" width="240" height="${FH * 4}" fill="#e2e8f0" stroke="#475569" stroke-width="3"/>
+   <rect x="${CX - 32}" y="${top}" width="64" height="${FH * (MAXF - MINF + 1)}" fill="#64748b" opacity=".25"/>`;
+  for (let n = MINF; n <= MAXF; n++) {
+    const y = yc(n);
+    s += `<line x1="20" x2="260" y1="${y + 25}" y2="${y + 25}" stroke="${n < 0 ? '#94a3b8' : '#e7b48a'}" stroke-width="2"/>
+      <text x="66" y="${y + 6}" text-anchor="middle" font-size="15" font-weight="700" fill="${n < 0 ? '#475569' : '#7c2d12'}">${fname(n)}</text>`;
+    if (n > 0) s += `<rect x="196" y="${y - 13}" width="22" height="26" rx="3" fill="#7dd3fc" stroke="#0369a1"/><rect x="228" y="${y - 13}" width="22" height="26" rx="3" fill="#7dd3fc" stroke="#0369a1"/>`;
+    if (n === 0) s += `<rect x="204" y="${y - 20}" width="36" height="45" rx="4" fill="#92400e"/><circle cx="232" cy="${y + 3}" r="2.5" fill="#fde68a"/>`;
+    if (n < 0) s += `<g transform="translate(222 ${y + 6})"><rect x="-26" y="-14" width="52" height="16" rx="6" fill="${['#ef4444', '#3b82f6', '#22c55e', '#f59e0b'][-n - 1]}"/><rect x="-16" y="-24" width="30" height="12" rx="5" fill="${['#ef4444', '#3b82f6', '#22c55e', '#f59e0b'][-n - 1]}"/><circle cx="-14" cy="3" r="6" fill="#111"/><circle cx="14" cy="3" r="6" fill="#111"/></g>`;
+  }
+  s += `<line x1="${LX}" y1="${yc(MAXF) - 26}" x2="${LX}" y2="${yc(MINF) + 26}" stroke="#1f2937" stroke-width="4" marker-start="url(#ar)" marker-end="url(#ar)"/><g id="lbls">`;
+  for (let n = MINF; n <= MAXF; n++) {
+    s += `<line x1="${LX - 11}" x2="${LX + 11}" y1="${yc(n)}" y2="${yc(n)}" stroke="#1f2937" stroke-width="${n ? 3 : 5}"/>
+      <text x="${LX + 38}" y="${yc(n) + 8}" text-anchor="middle" font-size="24" font-weight="800" class="ltr" fill="${n > 0 ? '#ea580c' : n < 0 ? '#7c3aed' : '#111'}">${fmt(n)}</text>`;
+  }
+  s += `</g><g id="mirror"></g><g id="ghost" opacity="0"></g><g id="car"></g>`;
+  for (let n = MINF; n <= MAXF; n++) s += `<rect class="hit" data-n="${n}" x="20" y="${yc(n) - 25}" width="370" height="${FH}" fill="transparent"/>`;
+  svg.innerHTML = s;
+  const carSvg = `<rect x="-30" y="-23" width="60" height="46" rx="6" fill="#facc15" stroke="#a16207" stroke-width="3"/>
+    <line x1="0" y1="-21" x2="0" y2="21" stroke="#a16207" stroke-width="2"/>
+    <circle cx="0" cy="-6" r="7" fill="#7c2d12"/><rect x="-7" y="2" width="14" height="16" rx="5" fill="#2563eb"/>`;
+  car = svg.querySelector('#car'); car.innerHTML = carSvg;
+  ghost = svg.querySelector('#ghost'); ghost.innerHTML = carSvg.replace('#facc15', '#ddd6fe').replace(/#a16207/g, '#7c3aed');
+  mirrorG = svg.querySelector('#mirror'); lbls = svg.querySelector('#lbls');
+  setCar(0);
+  svg.querySelectorAll('.hit').forEach(r => r.addEventListener('click', () => { if (!LAB.busy && tapFn) tapFn(+r.dataset.n); }));
+}
+function setCar(n) { curF = n; car.setAttribute('transform', `translate(${CX},${yc(n)})`); hud(); }
+function hud() { LAB.hud(`<span class="pill">🛗 المصعد عند: ${fname(curF)} = ${S(curF)}</span>`); }
+async function moveTo(n) {
+  if (n === curF) { LAB.repop(car); return; }
+  LAB.lock(true);
+  const st = n > curF ? 1 : -1;
+  while (curF !== n) {
+    const a = curF, b = curF + st;
+    await anim(230, p => car.setAttribute('transform', `translate(${CX},${yc(a) + (yc(b) - yc(a)) * LAB.ease(p)})`));
+    curF = b; snd.tick(); hud();
+  }
+  snd.pop(); LAB.lock(false);
+}
+function clearMirror() { mirrorG.innerHTML = ''; ghost.setAttribute('opacity', 0); }
+function drawMirror(n) {
+  const x = 425;
+  mirrorG.innerHTML = `<line x1="15" x2="455" y1="${yc(0)}" y2="${yc(0)}" stroke="#0ea5e9" stroke-width="4" stroke-dasharray="10 6"/>
+   <text x="425" y="${yc(0) - 8}" text-anchor="middle" font-size="15" fill="#0369a1" font-weight="800">🪞 الصفر</text>` +
+    (n ? `<line x1="${x}" x2="${x}" y1="${yc(0)}" y2="${yc(n)}" stroke="#ea580c" stroke-width="5"/><line x1="${x + 5}" x2="${x + 5}" y1="${yc(0)}" y2="${yc(-n)}" stroke="#7c3aed" stroke-width="5"/>
+    <text x="${x - 2}" y="${(yc(0) + yc(n)) / 2 + 6}" text-anchor="middle" font-size="17" font-weight="800" fill="#c2410c" stroke="#fff" stroke-width="4" paint-order="stroke">${ar(Math.abs(n))} طوابق</text>
+    <text x="${x - 2}" y="${(yc(0) + yc(-n)) / 2 + 6}" text-anchor="middle" font-size="17" font-weight="800" fill="#6d28d9" stroke="#fff" stroke-width="4" paint-order="stroke">${ar(Math.abs(n))} طوابق</text>` : '');
+}
+
+/* ---------- الخطوة ١: مهمات المصعد ---------- */
+const MISSIONS = [
+  { t: 3, txt: 'اصعد بالمصعد إلى <b>الطابق الثالث</b> لتزور صديقك.' },
+  { t: -2, txt: 'انزل إلى <b>الطابق الثاني تحت الأرض</b> حيث موقف السيارات.' },
+  { t: 0, txt: 'اخرج من العمارة: اذهب إلى <b>الطابق الأرضي</b>.' },
+  { t: -4, txt: 'انزل إلى <b>أعمق طابق تحت الأرض</b>.' },
+  { t: 5, txt: 'اصعد إلى <b>أعلى طابق</b> في العمارة.' }
+];
+function stepElevator() {
+  let k = 0;
+  lbls.style.display = ''; clearMirror();
+  LAB.panel(`<h2>🛗 التجربة ١: مهمات المصعد</h2>
+    <p>العمارة لها طوابق فوق الأرض وطوابق تحت الأرض. نعدّ <b>الطابق الأرضي صفراً</b> ونضع بجانب العمارة خط أعداد رأسياً.</p>
+    <div class="q" id="mis"></div><p class="muted">👆 اضغط على الطابق المطلوب في العمارة.</p>
+    <div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn()}</div>`);
+  const show = () => { LAB.$('mis').innerHTML = `🎯 المهمة ${ar(k + 1)} من ${ar(MISSIONS.length)}: ${MISSIONS[k].txt}`; };
+  show();
+  tapFn = async n => {
+    if (k >= MISSIONS.length) { await moveTo(n); return; }
+    await moveTo(n);
+    const m = MISSIONS[k];
+    if (n === m.t) {
+      snd.ok(); LAB.row([fname(n), S(n)], 'm' + k);
+      LAB.fb(`✅ أحسنت! ${fname(n)} يقابله العدد ${S(n)} على خط الأعداد.`, 'ok');
+      k++;
+      if (k < MISSIONS.length) show();
+      else { LAB.$('mis').innerHTML = '🎉 أنجزت كل المهمات! انظر إلى إشارات الأعداد في دفتر الملاحظات: ماذا تلاحظ عن الطوابق فوق الأرض وتحتها؟'; LAB.enableNext(); }
+    } else {
+      snd.bad(); LAB.fb(`المصعد الآن عند ${fname(n)} = ${S(n)}. هذا ليس المطلوب، حاول مرة أخرى.`, 'warn');
+    }
+  };
+}
+
+/* ---------- الخطوة ٢: من الحياة إلى العدد ---------- */
+const LIFE = [
+  { ic: '💰', txt: 'ربح تاجر ١٥٠ ديناراً.', k: 'ربح', v: 150, sh: 'ربح ١٥٠ ديناراً' },
+  { ic: '📉', txt: 'خسر تاجر ١٥٠ ديناراً.', k: 'خسر', v: -150, sh: 'خسارة ١٥٠ ديناراً' },
+  { ic: '🏙️', txt: 'ارتفاع مدينة طولكرم ٦٠٠ متر فوق سطح البحر.', k: 'ارتفاع', v: 600, sh: 'ارتفاع طولكرم' },
+  { ic: '❄️', txt: 'انخفضت درجة الحرارة في جنين ٦ درجات مئوية.', k: 'انخفضت', v: -6, sh: 'انخفاض الحرارة في جنين' },
+  { ic: '⛰️', txt: 'ارتفاع جبل جرزيم ٩٥٠ متراً.', k: 'ارتفاع', v: 950, sh: 'ارتفاع جبل جرزيم' },
+  { ic: '✈️', txt: 'هبطت طائرة من ارتفاع ١٥٠٠ متر إلى مدرج المطار.', k: 'هبطت', v: -1500, sh: 'هبوط الطائرة' },
+  { ic: '🌴', txt: 'تقع مدينة أريحا ٢٥٠ متراً تحت مستوى سطح البحر.', k: 'تحت', v: -250, sh: 'موقع أريحا' },
+  { ic: '🪜', txt: 'صعد محمد ١٠ درجات من السلّم.', k: 'صعد', v: 10, sh: 'صعود محمد ١٠ درجات' }
+];
+function stepLife() {
+  let k = 0; tapFn = null;
+  LAB.panel(`<h2>🌍 التجربة ٢: من الحياة إلى العدد</h2>
+    <p>في حياتنا مواقف فيها <b>زيادة أو صعود</b>، ومواقف فيها <b>نقصان أو نزول</b>. قرّر لكل موقف: هل نعبّر عنه بعدد موجب أم بعدد سالب؟</p>
+    <div id="lc"></div><div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn()}</div>`);
+  const show = () => {
+    const it = LIFE[k];
+    LAB.$('lc').innerHTML = `<div class="q" style="font-size:1.1rem"><span class="huge">${it.ic}</span> ${it.txt}<div class="muted">الموقف ${ar(k + 1)} من ${ar(LIFE.length)}</div></div>
+      <div class="chips"><button class="chip big" data-s="1">⬆ عدد موجب</button><button class="chip big" data-s="-1">⬇ عدد سالب</button></div>`;
+    LAB.bindChips('#lc .chip', b => {
+      const s = +b.dataset.s, ok = Math.sign(it.v) === s;
+      if (ok) {
+        b.classList.add('right'); snd.ok();
+        document.querySelectorAll('#lc .chip').forEach(x => x.disabled = true);
+        LAB.row([it.sh, S(it.v)], 'l' + k);
+        LAB.fb(`✅ الكلمة <b>«${it.k}»</b> تدلّ على ${it.v > 0 ? 'الزيادة أو الصعود، فنكتب العدد موجباً' : 'النقصان أو النزول، فنكتب العدد سالباً'}: <span class="big">${S(it.v)}</span>`, 'ok');
+        k++;
+        setTimeout(() => {
+          if (k < LIFE.length) show();
+          else { LAB.$('lc').innerHTML = '<div class="q">🎉 أحسنت! حوّلت كل المواقف إلى أعداد صحيحة.</div>'; LAB.enableNext(); }
+        }, 1500);
+      } else {
+        b.classList.add('wrong'); snd.bad();
+        LAB.fb(`🤔 انتبه إلى الكلمة <b>«${it.k}»</b>: هل تدلّ على زيادة وصعود، أم على نقصان ونزول؟`, 'warn');
+      }
+    });
+  };
+  show();
+}
+
+/* ---------- الخطوة ٣: المرآة والمعكوس ---------- */
+function stepMirror() {
+  let sel = null, tries = new Set(), neg = false;
+  clearMirror(); drawMirror(0);
+  LAB.panel(`<h2>🪞 التجربة ٣: المرآة عند الصفر</h2>
+    <p>تخيّل مرآة عند الطابق الأرضي (الصفر). صعد محمد ٣ طوابق، ونزل أخوه ٣ طوابق: كلٌّ منهما يرى الآخر <b>صورةً في المرآة</b>.</p>
+    <ol class="steps"><li>اضغط على أي طابق ليصل إليه المصعد.</li><li>اضغط زر <b>«أظهر المعكوس»</b> لترى صورته في المرآة.</li><li>كرّر <b>٣ مرات</b> على الأقل، ومرة واحدة منها على الأقل من طابق تحت الأرض.</li></ol>
+    <div class="actions"><button class="btn go" id="opp" disabled>🪞 أظهر المعكوس</button></div>
+    <p class="muted" id="cnt"></p><div class="fb" id="fb"></div><div class="actions">${LAB.nextBtn()}</div>`);
+  const upd = () => { LAB.$('cnt').innerHTML = `المحاولات: ${ar(tries.size)} من ٣ ${neg ? '· ✔ جرّبت طابقاً تحت الأرض' : '· ينقصك طابق تحت الأرض'}`; };
+  upd();
+  tapFn = async n => {
+    clearMirror(); drawMirror(0);
+    await moveTo(n); sel = n;
+    if (n === 0) { LAB.fb('الصفر هو مكان المرآة نفسها. اختر طابقاً آخر 🙂', 'info'); LAB.$('opp').disabled = true; return; }
+    if (Math.abs(n) > 4) { LAB.fb('صورة هذا الطابق تقع خارج العمارة! اختر طابقاً بين الطابق ٤ وتحت الأرض ٤.', 'info'); LAB.$('opp').disabled = true; return; }
+    LAB.$('opp').disabled = false; LAB.fb(`المصعد عند ${S(n)}. أين صورته في المرآة؟ اضغط الزر لترى.`, 'info');
+  };
+  LAB.$('opp').onclick = async () => {
+    if (sel == null || !sel) return;
+    const n = sel;
+    LAB.lock(true);
+    ghost.setAttribute('transform', `translate(${CX},${yc(n)})`);
+    await anim(700, p => { ghost.setAttribute('opacity', .9 * p); ghost.setAttribute('transform', `translate(${CX},${yc(n) + (yc(-n) - yc(n)) * LAB.ease(p)})`); });
+    drawMirror(n); snd.ok(); LAB.lock(false);
+    tries.add(n); if (n < 0) neg = true;
+    LAB.row([`معكوس ${S(n)}`, S(-n)], 'o' + n);
+    LAB.fb(`معكوس ${S(n)} هو ${S(-n)}: كلاهما على بُعد <b>${ar(Math.abs(n))}</b> طوابق من الصفر، لكن في جهتين متعاكستين.`, 'ok');
+    LAB.$('opp').disabled = true; upd();
+    if (tries.size >= 3 && neg) LAB.enableNext();
+  };
+}
+
+/* ---------- التحدي ---------- */
+const QLIFE = [
+  ['غاص غوّاص ٢٠ متراً تحت سطح الماء.', -20], ['ارتفعت درجة الحرارة ٨ درجات.', 8], ['سحب أحمد ٥٠ ديناراً من حسابه.', -50],
+  ['أودعت سلمى ٣٠٠ دينار في حسابها.', 300], ['صعدت طائرة إلى ارتفاع ٢٠٠٠ متر.', 2000], ['نزل محمد ١٠ درجات من السلّم.', -10],
+  ['انخفض سعر سلعة ٣ دنانير.', -3], ['سجّل الفريق ٤ أهداف.', 4]
+];
+function nlBox(t) {
+  const xs = n => 30 + (n + 6) * 40;
+  let s = `<svg viewBox="0 0 540 90" style="max-width:520px;width:100%"><line x1="10" x2="530" y1="40" y2="40" stroke="#1f2937" stroke-width="3"/>`;
+  for (let n = -6; n <= 6; n++) s += `<line x1="${xs(n)}" x2="${xs(n)}" y1="32" y2="48" stroke="#1f2937" stroke-width="${n ? 2 : 4}"/>` +
+    (n === t ? `<circle cx="${xs(n)}" cy="40" r="11" fill="#facc15" stroke="#a16207" stroke-width="3"/><text x="${xs(n)}" y="80" text-anchor="middle" font-size="22" font-weight="800">؟</text>`
+      : `<text x="${xs(n)}" y="78" text-anchor="middle" font-size="19" class="ltr" font-weight="700" fill="${n > 0 ? '#ea580c' : n < 0 ? '#7c3aed' : '#111'}">${fmt(n)}</text>`);
+  return s + '</svg>';
+}
+function makeQs() {
+  const life = LAB.shuffle(QLIFE);
+  const qLife = i => { const [t, v] = life[i]; return { q: `عبّر عن الموقف بعدد صحيح: <br>«${t}»`, opts: LAB.shuffle([v, -v]).map(x => ({ h: S(x), v: x })), ans: v, why: v > 0 ? 'الموقف فيه زيادة أو صعود، فالعدد موجب.' : 'الموقف فيه نقصان أو نزول، فالعدد سالب.' }; };
+  const opps = LAB.shuffle([7, -10564, 100, -6, 99, -104, -45, 12]);
+  const qOpp = i => { const x = opps[i]; return { q: `ما معكوس العدد ${S(x)} ؟`, opts: LAB.shuffle([-x, x, 0]).map(v => ({ h: S(v), v })), ans: -x, why: `معكوس ${S(x)} هو ${S(-x)}: العددان على البُعد نفسه من الصفر وفي جهتين متعاكستين.` }; };
+  const qLine = () => { let t; do { t = LAB.rnd(-6, 6); } while (!t); const opts = LAB.shuffle([t, -t, t + (t > 0 ? -1 : 1)]); return { q: `أيّ عدد صحيح تمثّله النقطة الصفراء على خط الأعداد؟<br>${nlBox(t)}`, opts: opts.map(v => ({ h: S(v), v })), ans: t, why: `النقطة على ${t < 0 ? 'يسار' : 'يمين'} الصفر بمقدار ${ar(Math.abs(t))}، فهي العدد ${S(t)}.` }; };
+  const qPat = () => LAB.pick([
+    { q: `أكمل النمط: ${E(12, '،', 9, '،', 6, '،', 3, '،', '؟')}`, opts: [0, -3, 1].map(v => ({ h: S(v), v })), ans: 0, why: 'في كل مرة ننقص ٣: ٣ − ٣ = ٠.' },
+    { q: `أكمل النمط: ${E(-24, '،', -20, '،', -16, '،', '؟')}`, opts: [-12, -20, -8].map(v => ({ h: S(v), v })), ans: -12, why: 'في كل مرة نقترب من الصفر ٤ خطوات: بعد ١٦- يأتي ١٢-.' },
+    { q: `أكمل النمط: ${E(6, '،', 3, '،', 0, '،', '؟')}`, opts: [-3, 3, -1].map(v => ({ h: S(v), v })), ans: -3, why: 'ننقص ٣ في كل مرة، فبعد الصفر يأتي ٣-.' }
+  ]);
+  const qTf = () => LAB.pick([
+    { q: 'العدد ٠ عدد صحيح موجب.', tf: true, ans: false, why: 'الصفر عدد صحيح، لكنه ليس موجباً ولا سالباً.' },
+    { q: `معكوس العدد ${S(-8)} هو ${S(8)}.`, tf: true, ans: true, why: 'كلاهما على بُعد ٨ من الصفر في جهتين متعاكستين.' },
+    { q: 'الأعداد الصحيحة السالبة تقع على يمين الصفر في خط الأعداد الأفقي.', tf: true, ans: false, why: 'الأعداد السالبة تقع على يسار الصفر، والموجبة على يمينه.' }
+  ]);
+  return [qLife(0), qLine(), qOpp(0), qPat(), qLife(1), qLine(), qOpp(1), qTf()];
+}
+
+LAB.start({
+  id: 'u1l1', unitClass: 'u1', unit: 'الوحدة الأولى: الأعداد الصحيحة', lesson: 'الدرس الأول',
+  title: 'الأعداد الصحيحة وتمثيلها على خط الأعداد', realLife: 'مصعد العمارة 🛗',
+  goals: ['أتعرّف إلى مجموعة الأعداد الصحيحة.', 'أمثّل الأعداد الصحيحة على خط الأعداد.', 'أجد معكوس العدد الصحيح.'],
+  question: 'كيف نعبّر بالأعداد عن أشياء <b>تحت الصفر</b>، مثل طابق تحت الأرض أو خسارة مال أو انخفاض الحرارة؟',
+  tools: ['عمارة بمصعد وطوابق تحت الأرض', 'خط أعداد رأسي بجانب العمارة', 'مرآة عند الصفر', 'بطاقات مواقف من الحياة'],
+  notebook: ['الموقف', 'العدد'],
+  nextExp: 'u1-l2-compare.html',
+  init: build,
+  reset: () => { setCar(0); clearMirror(); },
+  steps: [
+    LAB.predictStep({
+      story: 'في عمارة فيها مصعد، نسمّي <b>الطابق الأرضي صفراً</b>، والطابق الأول فوقه نعبّر عنه بالعدد ١.',
+      question: 'إذا نزلت بالمصعد إلى <b>الطابق الثاني تحت الأرض</b> (موقف السيارات)، فبأيّ عدد نعبّر عن موقعك؟',
+      options: [S(2), S(-2), S(0), 'لا يمكن التعبير عنه بعدد'], correct: 1,
+      enter: () => { lbls.style.display = 'none'; tapFn = null; clearMirror(); }
+    }),
+    { label: 'مهمات المصعد', enter: stepElevator },
+    { label: 'من الحياة إلى العدد', enter: stepLife },
+    { label: 'المرآة والمعكوس', enter: stepMirror },
+    LAB.concludeStep({
+      enter: () => { tapFn = null; },
+      qs: [
+        { q: 'الطوابق <b>فوق</b> الطابق الأرضي عبّرنا عنها بأعداد:', o: ['موجبة', 'سالبة'], a: 0, why: 'الطوابق العليا: ١، ٢، ٣، ... أعداد صحيحة موجبة.' },
+        { q: 'كلمات مثل «خسر، انخفض، هبط، تحت، نزل» نعبّر عنها بأعداد:', o: ['موجبة', 'سالبة'], a: 1, why: 'النقصان والنزول نعبّر عنهما بأعداد صحيحة سالبة مثل ٦- و٢٥٠-.' },
+        { q: 'الطابق الأرضي يمثّله العدد ٠، والصفر عدد:', o: ['موجب', 'سالب', 'ليس موجباً ولا سالباً'], a: 2, why: 'الصفر يفصل بين الأعداد الموجبة والسالبة.' },
+        { q: 'العدد ومعكوسه (مثل ٣ و٣-) يقعان:', o: ['على البُعد نفسه من الصفر، وفي جهتين متعاكستين', 'في الجهة نفسها من الصفر', 'أحدهما أبعد عن الصفر من الآخر'], a: 0, why: 'المعكوس صورة العدد في مرآة الصفر.' }
+      ],
+      summary: `الأعداد ١، ٢، ٣، ... <b>أعداد صحيحة موجبة</b>، والأعداد ${S(-1)}، ${S(-2)}، ${S(-3)}، ... <b>أعداد صحيحة سالبة</b>، والصفر ليس موجباً ولا سالباً.
+        <br>مجموعة الأعداد الصحيحة (ص) = ${E('{', '...', '،', -3, '،', -2, '،', -1, '،', 0, '،', 1, '،', 2, '،', 3, '،', '...', '}')}
+        <br>معكوس العدد الصحيح هو العدد الذي على البُعد نفسه من الصفر في الجهة المعاكسة: معكوس ${S(5)} هو ${S(-5)}، ومعكوس ${S(-5)} هو ${S(5)}.`
+    }),
+    LAB.quizStep({ make: makeQs }),
+    LAB.resultStep({
+      summary: ['نعبّر عن الزيادة والصعود والارتفاع بأعداد موجبة، وعن النقصان والنزول والانخفاض بأعداد سالبة.',
+        'على خط الأعداد: الموجبة على يمين الصفر (أو فوقه)، والسالبة على يساره (أو تحته).',
+        `معكوس العدد على البُعد نفسه من الصفر في الجهة المعاكسة: معكوس ${S(7)} هو ${S(-7)}.`]
+    })
+  ]
+});
+</script>
+</body>
+</html>
