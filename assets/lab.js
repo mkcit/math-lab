@@ -8,6 +8,24 @@
   const L = {};
   window.LAB = L;
 
+  /* ---------- عدّاد الزيارات (GoatCounter) ----------
+     اكتب هنا الرمز الذي اخترته عند التسجيل في goatcounter.com
+     مثال: إذا كان رابط لوحتك https://mathlab7.goatcounter.com فالرمز هو 'mathlab7'
+     إذا تُرك فارغاً لا يُرسل أي شيء. */
+  const STATS_CODE = '';
+  if (STATS_CODE && /^https?:$/.test(location.protocol)) {
+    const sc = document.createElement('script');
+    sc.async = true; sc.src = 'https://gc.zgo.at/count.js';
+    sc.setAttribute('data-goatcounter', `https://${STATS_CODE}.goatcounter.com/count`);
+    document.head.appendChild(sc);
+  }
+  /* حدث خاص (مثل إنهاء تجربة): يُعاد المحاولة حتى يكتمل تحميل العدّاد */
+  L.track = (path, title, tries = 0) => {
+    if (!STATS_CODE) return;
+    if (window.goatcounter && window.goatcounter.count) { try { window.goatcounter.count({ path, title, event: true }); } catch (e) { } }
+    else if (tries < 10) setTimeout(() => L.track(path, title, tries + 1), 800);
+  };
+
   /* ---------- أرقام وعبارات ---------- */
   L.ar = s => String(s).replace(/(\d)\.(?=\d)/g, '$1٫').replace(/\d/g, d => AR[d]);
   /* يلفّ أي عدد سالب مكتوب داخل النص (مثل ٦-) حتى يظهر بالترتيب الصحيح */
@@ -285,6 +303,7 @@
       const st = !t ? 0 : s === t ? 3 : s >= t * .75 ? 2 : s >= t * .5 ? 1 : 0;
       const msg = ['حاول مرة أخرى، ستنجح بالتأكيد 💪', 'بداية جيدة 👍', 'عمل رائع 👏', 'ممتاز! أنت عالِم رياضيات صغير 🏅'][st];
       try { const k = 'mlab:' + L.cfg.id; const old = +(localStorage.getItem(k) || 0); if (st >= old) localStorage.setItem(k, st); } catch (e) { }
+      L.track(`finish-${L.cfg.id}-${st}stars`, `أنهى التحدي: ${L.cfg.title} (${st} من ٣ نجوم)`);
       L.panel(`<div class="result"><div class="stars">${'⭐'.repeat(st)}${'☆'.repeat(3 - st)}</div><h2>${msg}</h2>
         <p>نتيجتك في التحدي: <b>${L.ar(s)}</b> من ${L.ar(t)}</p></div>
         <div class="def"><b>📌 ماذا تعلّمت من هذه التجربة؟</b><ul>${o.summary.map(x => `<li>${x}</li>`).join('')}</ul></div>
